@@ -58,12 +58,28 @@ function renderSummaryEntries(summary) {
 }
 
 export default function ForecastingPage() {
+  const [mode, setMode] = useState("forward");
+  const [meterId, setMeterId] = useState("");
+  return (
+    <>
+      <div className="select-wrap">
+        <label htmlFor="forecast-view">Forecast view</label>
+        <select id="forecast-view" value={mode} onChange={(event) => setMode(event.target.value)}>
+          <option value="forward">Seven-day forecast</option>
+          <option value="backtest">Historical actual vs predicted</option>
+        </select>
+      </div>
+      <ForecastView key={mode} mode={mode} meterId={meterId} setMeterId={setMeterId} />
+    </>
+  );
+}
+
+function ForecastView({ mode, meterId, setMeterId }) {
   const [meta, setMeta] = useState(null);
   const [metaLoading, setMetaLoading] = useState(true);
   const [metaError, setMetaError] = useState(null);
 
-  const [meterId, setMeterId] = useState("");
-  const [horizon, setHorizon] = useState(24);
+  const [horizon, setHorizon] = useState(mode === "backtest" ? 1 : 24);
   const [dayOffset, setDayOffset] = useState(0);
   const [hourSlot, setHourSlot] = useState("all");
 
@@ -76,10 +92,11 @@ export default function ForecastingPage() {
     setMetaLoading(true);
     setMetaError(null);
     try {
-      const data = await forecastService.getMeta();
+      const data = await forecastService.getMeta(mode);
+      if (data.available && data.mode !== mode) throw new Error("This forecast view is currently unavailable.");
       setMeta(data);
       if (data.available && data.meters?.length) {
-        setMeterId((current) => current || data.meters[0]);
+        setMeterId((current) => data.meters.includes(current) ? current : data.meters[0]);
       }
       if (data.horizons?.length) {
         setHorizon((current) =>
@@ -91,7 +108,7 @@ export default function ForecastingPage() {
     } finally {
       setMetaLoading(false);
     }
-  }, []);
+  }, [mode, setMeterId]);
 
   useEffect(() => {
     loadMeta();
@@ -127,12 +144,14 @@ export default function ForecastingPage() {
     }
 
     let active = true;
+    setForecast(null);
     setForecastLoading(true);
     setForecastError(null);
 
     forecastService
-      .getForecast(meterId, requestedHorizon, forwardStart)
+      .getForecast(meterId, requestedHorizon, forwardStart, mode)
       .then((data) => {
+        if (data.mode !== mode) throw new Error("The selected forecast view is unavailable.");
         if (active) setForecast(data);
       })
       .catch((error) => {
@@ -148,7 +167,7 @@ export default function ForecastingPage() {
     return () => {
       active = false;
     };
-  }, [meta?.available, meterId, requestedHorizon, forwardStart, reloadKey]);
+  }, [meta?.available, meterId, requestedHorizon, forwardStart, reloadKey, mode]);
 
   const chartData = useMemo(
     () =>
@@ -190,7 +209,7 @@ export default function ForecastingPage() {
           <p>
             {meta?.mode === "forward"
               ? "Seven-day, hourly forward forecasts generated from each meter’s recent load pattern, calendar signals, and weekly seasonality."
-              : "Backtested consumption predictions from the trained forecasting pipeline, compared against an actual reading and a same-hour-last-week baseline."}
+              : "Compare recorded consumption with model predictions for the same three-minute intervals in the historical test data."}
           </p>
         </div>
       </section>
@@ -247,7 +266,7 @@ export default function ForecastingPage() {
             )}
 
             {meta.mode !== "forward" && <div className="select-wrap">
-              <label htmlFor="forecast-horizon">Horizon</label>
+              <label htmlFor="forecast-horizon">Comparison window</label>
               <select id="forecast-horizon" value={horizon} onChange={(event) => setHorizon(Number(event.target.value))}>
                 {(meta.horizons || [1]).map((hours) => <option key={hours} value={hours}>{hours} hour{hours === 1 ? "" : "s"}</option>)}
               </select>

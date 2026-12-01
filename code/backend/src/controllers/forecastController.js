@@ -3,15 +3,15 @@ const asyncHandler = require("../utils/asyncHandler");
 
 exports.getMeterForecast = asyncHandler(async (req, res) => {
   const { meterId } = req.params;
-  const { horizon = 24, start } = req.query;
+  const { horizon = 24, start, mode } = req.query;
   const data = await mlService.fetchFromML(
     `/meters/${encodeURIComponent(meterId)}/forecast`,
-    { horizon, start }
+    { horizon, start, mode }
   );
   res.json(data);
 });
 
 exports.getForecastMeta = asyncHandler(async (req, res) => {
-  const data = await mlService.fetchFromML("/forecast/meta");
+  const data = await mlService.fetchFromML("/forecast/meta", { mode: req.query.mode });
   res.json(data);
 });

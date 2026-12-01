@@ -3,7 +3,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Depends, Header
@@ -239,8 +239,10 @@ def read_json(path: str) -> Optional[Dict]:
         return None
 
 
-def forecast_model_info() -> Optional[Dict]:
-    report = read_json(api_data.FORWARD_FORECAST_REPORT_PATH) or read_json(api_data.FORECAST_REPORT_PATH)
+def forecast_model_info(historical: bool = False) -> Optional[Dict]:
+    report = read_json(api_data.FORECAST_REPORT_PATH) if historical else (
+        read_json(api_data.FORWARD_FORECAST_REPORT_PATH) or read_json(api_data.FORECAST_REPORT_PATH)
+    )
     if not report:
         return None
     return {
@@ -1048,12 +1050,12 @@ def get_data_quality():
 
 
 @app.get("/forecast/meta")
-def get_forecast_meta():
+def get_forecast_meta(mode: Optional[Literal["backtest"]] = None):
     summary = api_data.load_anomaly_summary()
     meters = sorted(summary["meter_id"].astype(str).tolist()) if not summary.empty else []
-    forward_available = os.path.exists(api_data.FORWARD_FORECASTS_PATH)
+    forward_available = mode != "backtest" and os.path.exists(api_data.FORWARD_FORECASTS_PATH)
     available = forward_available or os.path.exists(api_data.FORECAST_PREDICTIONS_PATH)
-    model_info = forecast_model_info()
+    model_info = forecast_model_info(historical=not forward_available)
 
     message = None
     horizons: List[int] = [1, 6, 12, 24]
@@ -1117,8 +1119,9 @@ def get_forecast_meta():
 
 
 @app.get("/meters/{meter_id}/forecast")
-def get_forecast(meter_id: str, horizon: int = 24, start: Optional[str] = None):
-    if os.path.exists(api_data.FORWARD_FORECASTS_PATH):
+def get_forecast(meter_id: str, horizon: int = 24, start: Optional[str] = None,
+                 mode: Optional[Literal["backtest"]] = None):
+    if mode != "backtest" and os.path.exists(api_data.FORWARD_FORECASTS_PATH):
         try:
             frame = pd.read_parquet(
                 api_data.FORWARD_FORECASTS_PATH,
@@ -1221,9 +1224,10 @@ def get_forecast(meter_id: str, horizon: int = 24, start: Optional[str] = None):
             "meter_id": str(meter_id),
             "horizon": horizon,
             "available": True,
+            "mode": "backtest",
             "points": points,
-            "unit": "kWh",
-            "model_info": forecast_model_info(),
+            "unit": "kWh per 3-minute interval",
+            "model_info": forecast_model_info(historical=True),
             "metrics": metrics,
             "generated_at": report.get("timestamp"),
         }
