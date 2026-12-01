@@ -1,4 +1,0 @@
-# Navigation
-
-- [Home](index.md)
-
