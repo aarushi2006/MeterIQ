@@ -35,15 +35,12 @@ function formatDateTime(value) {
   });
 }
 
+const shortTimeFormatter = new Intl.DateTimeFormat("en-IN", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"});
+
 function shortTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || "");
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return shortTimeFormatter.format(date);
 }
 
 function renderSummaryEntries(summary) {
@@ -80,6 +77,9 @@ function ForecastView({ mode, meterId, setMeterId }) {
   const [metaError, setMetaError] = useState(null);
 
   const [horizon, setHorizon] = useState(mode === "backtest" ? 1 : 24);
+  const [weekStart, setWeekStart] = useState("");
+  const [inspectDay, setInspectDay] = useState("");
+  const [inspectTime, setInspectTime] = useState("");
   const [dayOffset, setDayOffset] = useState(0);
   const [hourSlot, setHourSlot] = useState("all");
 
@@ -125,6 +125,10 @@ function ForecastView({ mode, meterId, setMeterId }) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:00:00`;
   }, [meta?.mode, selectedCoverage?.start, dayOffset, hourSlot]);
 
+  const historicalWeek = mode === "backtest" && horizon === 168;
+  const dates = meta?.historicalDates?.[meterId] || [];
+  const startDate = dates.includes(weekStart) ? weekStart : dates[0];
+  const requestStart = historicalWeek && startDate ? startDate + "T00:00:00" : forwardStart;
   const requestedHorizon = meta?.mode === "forward" && hourSlot !== "all" ? 1 : horizon;
   const forecastDays = useMemo(() => {
     if (!selectedCoverage?.start) return [];
@@ -149,7 +153,7 @@ function ForecastView({ mode, meterId, setMeterId }) {
     setForecastError(null);
 
     forecastService
-      .getForecast(meterId, requestedHorizon, forwardStart, mode)
+      .getForecast(meterId, requestedHorizon, requestStart, mode)
       .then((data) => {
         if (data.mode !== mode) throw new Error("The selected forecast view is unavailable.");
         if (active) setForecast(data);
@@ -167,8 +171,22 @@ function ForecastView({ mode, meterId, setMeterId }) {
     return () => {
       active = false;
     };
-  }, [meta?.available, meterId, requestedHorizon, forwardStart, reloadKey, mode]);
+  }, [meta?.available, meterId, requestedHorizon, requestStart, reloadKey, mode]);
 
+  const pointsByDay = useMemo(() => {
+    const groups = new Map();
+    if (historicalWeek) {
+      for (const point of forecast?.points || []) {
+        const day = point.timestamp.slice(0, 10);
+        if (!groups.has(day)) groups.set(day, []);
+        groups.get(day).push(point);
+      }
+    }
+    return groups;
+  }, [forecast, historicalWeek]);
+  const selectedDay = pointsByDay.has(inspectDay) ? inspectDay : [...pointsByDay.keys()][0];
+  const readings = pointsByDay.get(selectedDay) || [];
+  const reading = readings.find(point => point.timestamp === inspectTime) || readings[0];
   const chartData = useMemo(
     () =>
       (forecast?.points || []).map((point) => ({
@@ -236,6 +254,9 @@ function ForecastView({ mode, meterId, setMeterId }) {
                 value={meterId}
                 onChange={(event) => {
                   setMeterId(event.target.value);
+                  setWeekStart("");
+                  setInspectDay("");
+                  setInspectTime("");
                   setDayOffset(0);
                   setHourSlot("all");
                 }}
@@ -268,10 +289,16 @@ function ForecastView({ mode, meterId, setMeterId }) {
             {meta.mode !== "forward" && <div className="select-wrap">
               <label htmlFor="forecast-horizon">Comparison window</label>
               <select id="forecast-horizon" value={horizon} onChange={(event) => setHorizon(Number(event.target.value))}>
-                {(meta.horizons || [1]).map((hours) => <option key={hours} value={hours}>{hours} hour{hours === 1 ? "" : "s"}</option>)}
+                {(meta.horizons || [1]).map((hours) => <option key={hours} value={hours}>{hours === 168 ? "7 days" : hours + (hours === 1 ? " hour" : " hours")}</option>)}
               </select>
             </div>}
 
+            {historicalWeek && dates.length > 0 && <div className="select-wrap">
+              <label htmlFor="historical-start">Week starting</label>
+              <select id="historical-start" value={startDate} onChange={event => setWeekStart(event.target.value)}>
+                {dates.map(date => <option key={date}>{date}</option>)}
+              </select>
+            </div>}
             <div className="select-wrap">
               <label>Model</label>
               <div className="static-value">
@@ -315,6 +342,29 @@ function ForecastView({ mode, meterId, setMeterId }) {
         <LoadingState label={`Loading ${requestedHorizon}-hour forecast view…`} />
       ) : forecast ? (
         <>
+          {historicalWeek && reading && <section className="filter-card" aria-label="Inspect historical reading">
+            <h3>Inspect a reading</h3>
+            <p>Choose a recorded three-minute interval within this week. Gaps indicate missing readings.</p>
+            <div className="filter-grid">
+              <div className="select-wrap">
+                <label htmlFor="reading-day">Reading date</label>
+                <select id="reading-day" value={selectedDay} onChange={event => setInspectDay(event.target.value)}>
+                  {[...pointsByDay.keys()].map(day => <option key={day}>{day}</option>)}
+                </select>
+              </div>
+              <div className="select-wrap">
+                <label htmlFor="reading-time">Reading time</label>
+                <select id="reading-time" value={reading.timestamp} onChange={event => setInspectTime(event.target.value)}>
+                  {readings.map(point => <option key={point.timestamp} value={point.timestamp}>{point.timestamp.slice(11, 16)}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="filter-summary-row" aria-live="polite">
+              <span>Actual <strong>{reading.actual == null ? "—" : formatNumber(reading.actual, 4) + " kWh"}</strong></span>
+              <span>Predicted <strong>{formatNumber(reading.predicted, 4)} kWh</strong></span>
+              <span>Actual minus predicted <strong>{reading.actual == null ? "—" : formatNumber(reading.actual - reading.predicted, 4) + " kWh"}</strong></span>
+            </div>
+          </section>}
           <section className="stats kpi-grid-4">
             <Stat
               icon="🔮"

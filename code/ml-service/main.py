@@ -1057,6 +1057,7 @@ def get_forecast_meta(mode: Optional[Literal["backtest"]] = None):
     available = forward_available or os.path.exists(api_data.FORECAST_PREDICTIONS_PATH)
     model_info = forecast_model_info(historical=not forward_available)
 
+    historical_dates = {}
     message = None
     horizons: List[int] = [1, 6, 12, 24]
     if forward_available:
@@ -1088,11 +1089,17 @@ def get_forecast_meta(mode: Optional[Literal["backtest"]] = None):
                 api_data.FORECAST_PREDICTIONS_PATH, columns=["meter_id", "timestamp"]
             )
             meters = sorted(frame["meter_id"].astype(str).unique().tolist())
+            days = frame.assign(timestamp=frame["timestamp"].dt.normalize()).dropna().drop_duplicates()
+            historical_dates = {
+                str(meter): group["timestamp"].sort_values().dt.strftime("%Y-%m-%d").tolist()
+                for meter, group in days.groupby("meter_id")
+            }
             points_per_meter = frame.groupby("meter_id").size()
             max_hours = int(
                 points_per_meter.max() / config.intervals_per_hour
             ) if len(points_per_meter) else 24
             horizons = [h for h in [1, 6, 12, 24] if h <= max_hours] or [1]
+            horizons.append(168)
         except Exception as error:
             logger.exception("Unable to inspect forecast artifact")
             available = False
@@ -1109,6 +1116,7 @@ def get_forecast_meta(mode: Optional[Literal["backtest"]] = None):
         "mode": "forward" if forward_available and available else "backtest",
         "meters": meters,
         "horizons": horizons,
+        "historicalDates": historical_dates,
         "model_info": model_info,
         "artifact_path": api_data.FORECAST_PREDICTIONS_PATH,
         "message": message,
@@ -1199,8 +1207,15 @@ def get_forecast(meter_id: str, horizon: int = 24, start: Optional[str] = None,
         frame = frame.dropna(subset=["timestamp"]).sort_values("timestamp")
 
         horizon = max(1, min(int(horizon), 24 * 30))
-        limit = max(1, horizon * config.intervals_per_hour)
-        frame = frame.head(limit)
+        if frame.empty:
+            raise HTTPException(status_code=404, detail="No timestamped historical readings")
+        window_start = frame["timestamp"].iloc[0]
+        if start:
+            window_start = pd.to_datetime(start, errors="coerce")
+            if pd.isna(window_start) or window_start.tzinfo is not None:
+                raise HTTPException(status_code=400, detail="Use a local meter date and time")
+        window_end = window_start + pd.Timedelta(hours=horizon)
+        frame = frame[(frame["timestamp"] >= window_start) & (frame["timestamp"] < window_end)]
 
         points = []
         for _, row in frame.iterrows():
