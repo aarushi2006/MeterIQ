@@ -58,15 +58,15 @@ function renderSummaryEntries(summary) {
 }
 
 export default function ForecastingPage() {
-  const [mode, setMode] = useState("forward");
+  const [mode, setMode] = useState("backtest");
   const [meterId, setMeterId] = useState("");
   return (
     <>
       <div className="select-wrap">
         <label htmlFor="forecast-view">Forecast view</label>
         <select id="forecast-view" value={mode} onChange={(event) => setMode(event.target.value)}>
-          <option value="forward">Seven-day forecast</option>
           <option value="backtest">Historical actual vs predicted</option>
+          <option value="forward">Seven-day forecast</option>
         </select>
       </div>
       <ForecastView key={mode} mode={mode} meterId={meterId} setMeterId={setMeterId} />
@@ -209,7 +209,7 @@ function ForecastView({ mode, meterId, setMeterId }) {
           <p>
             {meta?.mode === "forward"
               ? "Seven-day, hourly forward forecasts generated from each meter’s recent load pattern, calendar signals, and weekly seasonality."
-              : "Compare recorded consumption with model predictions for the same three-minute intervals in the historical test data."}
+              : "Compare each recorded meter reading with the prediction for the same three-minute interval. The grey line shows consumption at the same time one week earlier."}
           </p>
         </div>
       </section>
