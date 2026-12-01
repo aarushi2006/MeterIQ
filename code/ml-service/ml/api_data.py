@@ -51,6 +51,7 @@ FORWARD_FORECAST_MODEL_PATH = os.path.join(
 PIPELINE_RUN_PATH = os.path.join(config.output_dir, "pipeline_run.json")
 
 _hourly_cache: Optional[pd.DataFrame] = None
+_hourly_load_lock = threading.Lock()
 _summary_cache: Optional[pd.DataFrame] = None
 
 # DuckDB gives each anomaly query its own in-memory connection. Two at a
@@ -226,13 +227,16 @@ def build_hourly_cache(force: bool = False) -> pd.DataFrame:
 
 def get_hourly() -> pd.DataFrame:
     global _hourly_cache
-    if _hourly_cache is None:
-        if os.path.exists(HOURLY_CACHE_PATH) and not _cache_is_stale(_processed_files()):
-            _hourly_cache = _optimize_hourly_frame(
-                pd.read_parquet(HOURLY_CACHE_PATH)
-            )
-        else:
-            return build_hourly_cache()
+    if _hourly_cache is not None:
+        return _hourly_cache
+    with _hourly_load_lock:
+        if _hourly_cache is None:
+            if os.path.exists(HOURLY_CACHE_PATH) and not _cache_is_stale(_processed_files()):
+                _hourly_cache = _optimize_hourly_frame(
+                    pd.read_parquet(HOURLY_CACHE_PATH, use_threads=False)
+                )
+            else:
+                return build_hourly_cache()
     return _hourly_cache
 
 

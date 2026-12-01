@@ -1,11 +1,12 @@
 import json
 import logging
 import os
+import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -1244,7 +1245,13 @@ def list_investigations():
     return load_investigations()
 
 
-@app.post("/investigations")
+def require_ml_admin(x_ml_admin_token: str = Header(default="")):
+    configured = os.getenv("ML_ADMIN_TOKEN")
+    if not configured or not secrets.compare_digest(x_ml_admin_token.encode(), configured.encode()):
+        raise HTTPException(status_code=403, detail="ML administrator access required")
+
+
+@app.post("/investigations", dependencies=[Depends(require_ml_admin)])
 def create_investigation(investigation: Investigation):
     data = load_investigations()
     data.append(investigation.model_dump())
@@ -1252,7 +1259,7 @@ def create_investigation(investigation: Investigation):
     return investigation
 
 
-@app.patch("/investigations/{inv_id}")
+@app.patch("/investigations/{inv_id}", dependencies=[Depends(require_ml_admin)])
 def update_investigation(inv_id: str, updates: Dict[str, Any]):
     data = load_investigations()
     for item in data:
@@ -1313,7 +1320,7 @@ def get_pipeline_status():
     }
 
 
-@app.post("/pipeline/run")
+@app.post("/pipeline/run", dependencies=[Depends(require_ml_admin)])
 async def run_pipeline(background_tasks: BackgroundTasks):
     def execute_all():
         try:

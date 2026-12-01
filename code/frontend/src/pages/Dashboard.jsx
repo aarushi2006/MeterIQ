@@ -9,7 +9,6 @@ import {
   anomalyService,
   consumptionService,
   investigationService,
-  meterService,
 } from "../services";
 
 const numberFormat = new Intl.NumberFormat("en-IN");
@@ -24,6 +23,7 @@ async function retryRequest(request, attempts = 4) {
       return await request();
     } catch (error) {
       lastError = error;
+      if (![0, 502, 503, 504].includes(error.status)) throw error;
       if (attempt < attempts - 1) await wait(1500 * 2 ** attempt);
     }
   }
@@ -72,22 +72,10 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
     setError(null);
     setWarnings([]);
 
-    const results = await Promise.allSettled([
+    const [summary, cases] = await Promise.allSettled([
       retryRequest(() => anomalyService.getSummary()),
-      consumptionService.getRegionalStats(),
-      meterService.getMeters({ page: 1, pageSize: 1 }),
       investigationService.getInvestigations({ status: "all" }),
-      consumptionService.getConsumption({ range: "7D" }),
-      consumptionService.getConsumptionLeaders({ range: "7D", limit: 8 }),
-      anomalyService.getAnomalies({
-        page: 1,
-        pageSize: 5,
-        sort: "severity_desc",
-      }),
     ]);
-
-    const [summary, regional, meters, cases, consumption, leaders, anomalies] =
-      results;
 
     if (summary.status === "rejected") {
       const cached = readDashboardCache();
@@ -104,16 +92,19 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
     }
 
     const nextWarnings = [];
+    // Let the summary warm the shared ML cache before loading detail widgets.
+    const [regional, consumption] = await Promise.allSettled([
+      retryRequest(() => consumptionService.getRegionalStats(), 2),
+      retryRequest(() => consumptionService.getConsumption({ range: "7D" }), 2),
+    ]);
+    const [leaders, anomalies] = await Promise.allSettled([
+      retryRequest(() => consumptionService.getConsumptionLeaders({ range: "7D", limit: 8 }), 2),
+      retryRequest(() => anomalyService.getAnomalies({ page: 1, pageSize: 5, sort: "severity_desc" }), 2),
+    ]);
 
     if (regional.status === "rejected") {
       nextWarnings.push(
         `Regional analytics: ${regional.reason.message}`
-      );
-    }
-
-    if (meters.status === "rejected") {
-      nextWarnings.push(
-        `Meter catalogue: ${meters.reason.message}`
       );
     }
 
@@ -143,8 +134,6 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
       summary: summary.value,
       regional:
         regional.status === "fulfilled" ? regional.value : null,
-      meters:
-        meters.status === "fulfilled" ? meters.value : null,
       cases:
         cases.status === "fulfilled" ? cases.value : null,
       consumption:
@@ -185,7 +174,6 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
   }
 
   const summary = data.summary;
-  const metersSummary = data.meters?.summary || summary;
 
   const activeInvestigations =
     (data.cases?.statusCounts?.OPEN || 0) +
@@ -214,7 +202,6 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
     0;
 
   const totalMeters =
-    metersSummary.totalMeters ??
     summary.totalMeters ??
     0;
 
