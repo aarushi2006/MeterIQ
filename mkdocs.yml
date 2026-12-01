@@ -45,7 +45,7 @@ theme:
   palette:
     primary: amber
     accent: orange
-  logo: assets/tiet-logo.svg
+  logo: assets/tiet-logo.png
   favicon: assets/favicon.png
 
 repo_url: https://github.com/tiet-ucs503/ucs503p-202627odd-template
