@@ -280,11 +280,10 @@ MAE/MAPE for both the model and the baseline.
 
 ## Delivery package
 
-`MeterIQ-delivery.zip` in the repository root is the source deliverable
-(179 files, ~11 MB): backend, frontend, ML service, docs, env examples, and the
-small ML artifacts. It excludes `node_modules`, virtualenvs, `dist`, logs,
-`.env` files, raw/processed/feature data, and the ~1 GB observation artifact;
-regenerate those with the pipeline commands below.
+Open the [MeterIQ dashboard](https://meter-iq.vercel.app/) for the demo.
+Use GitHub's **Code → Download ZIP** on the submitted commit for the matching
+frontend, backend, ML service and serving artifacts. Older local delivery ZIPs
+predate the seven-day forecast and dashboard recovery updates.
 
 ## Verification performed
 
@@ -334,11 +333,13 @@ stack.
    forecast predictions/report, hourly cache) so analytics work immediately.
 3. **The bundle is larger than Vite's 500 kB warning threshold.** This is a
    build warning, not a production failure.
-4. **No automated Express tests or lint step.** Verification is via the live
-   API/browser checks listed above.
-5. **The forecasting model is a backtest, not a live scheduler.** It predicts
-   the final 30 days of each meter's recorded history against held-out actuals;
-   it is not connected to a future-data feed.
+4. **Express authentication tests require an isolated MongoDB database.**
+   Set `MONGODB_TEST_URI` to a disposable test database before running
+   `npm test` in `code/backend`. The suite clears test users between cases.
+5. **Forecast dates follow the historical dataset.** Select a meter, a day
+   from its seven-day window, and an hour to view predicted consumption.
+   Each meter has 168 hourly predictions starting after its last recorded
+   hour. The original 30-day holdout remains a separate evaluation artifact.
 
 ## Security notes
 

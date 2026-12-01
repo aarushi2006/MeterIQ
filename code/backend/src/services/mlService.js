@@ -28,7 +28,10 @@ const clients = [ML_BASE_URL, ML_FALLBACK_URL]
   .map((baseURL) => ({ baseURL, client: createClient(baseURL) }));
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const retryDelay = (attempt) => Math.min(12000, 1500 * 2 ** attempt);
+// The hosted ML instance can take roughly 40 seconds to resume after an
+// inactivity sleep. Four attempts with 5s/10s/20s pauses keep the API in a
+// warm-up state long enough to recover instead of returning a premature 502.
+const retryDelay = (attempt) => Math.min(20000, 5000 * 2 ** attempt);
 
 function normalizeError(error, endpoint) {
   if (error.response) {
@@ -79,7 +82,7 @@ const mlService = {
           return response.data;
         } catch (error) {
           lastError = error;
-          if (error.response && error.response.status < 500) break;
+          if (error.response && error.response.status < 500) throw normalizeError(error, endpoint);
           // A sleeping hosted ML instance needs time to boot. Keep the
           // request alive through the warm-up instead of surfacing a 502.
           if (attempt < ML_RETRY_ATTEMPTS - 1) await wait(retryDelay(attempt));
@@ -90,22 +93,15 @@ const mlService = {
   },
 
   async postToML(endpoint, data = {}, options = {}) {
-    let lastError;
-    for (const { client } of clients) {
-      for (let attempt = 0; attempt < ML_RETRY_ATTEMPTS; attempt += 1) {
-        try {
-          const response = await client.post(endpoint, data, {
-            timeout: options.timeout || ML_TIMEOUT_MS,
-          });
-          return response.data;
-        } catch (error) {
-          lastError = error;
-          if (error.response && error.response.status < 500) break;
-          if (attempt < ML_RETRY_ATTEMPTS - 1) await wait(retryDelay(attempt));
-        }
-      }
+    // A timed-out write may already have succeeded upstream.
+    try {
+      const response = await clients[0].client.post(endpoint, data, {
+        timeout: options.timeout || ML_TIMEOUT_MS,
+      });
+      return response.data;
+    } catch (error) {
+      throw normalizeError(error, endpoint);
     }
-    throw normalizeError(lastError, endpoint);
   },
 
   async checkHealth() {
