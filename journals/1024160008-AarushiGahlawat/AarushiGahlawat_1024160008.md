@@ -197,3 +197,142 @@ Understood the importance of validating the ML workflow and checking that data a
 - Identifying issues that could affect the reliability of the results.
 
 ---
+## 26/10/2026 — Anomaly Detection Pipeline Development
+
+### Work Completed
+- Continued development of the anomaly detection pipeline using the prepared smart-meter dataset.
+- Worked with statistical baseline methods and Isolation Forest for identifying unusual consumption behaviour.
+- Reviewed anomaly scores and their classification into normal, review, and high-risk categories.
+- Examined how suspicious observations could be represented through explainable indicators.
+
+### Learning
+Developed a better understanding of unsupervised anomaly detection and how statistical and machine learning approaches can complement each other.
+
+### Challenges Faced
+- Distinguishing unusual consumption patterns from normal variations.
+- Selecting appropriate risk thresholds.
+- Interpreting anomalies without treating them as confirmed electricity theft.
+
+---
+
+## 02/11/2026 — ML Model Evaluation and Explainability
+
+### Work Completed
+- Reviewed the outputs of the anomaly detection and load forecasting models.
+- Examined the distribution of anomaly scores across different smart meters.
+- Worked on generating meaningful explanations for flagged consumption observations.
+- Reviewed forecasting evaluation methods, including MAE and MAPE.
+- Examined the comparison between model predictions and baseline predictions.
+
+### Learning
+Understood the importance of evaluating machine learning models using suitable metrics and presenting their outputs in an interpretable manner.
+
+### Challenges Faced
+- Interpreting model performance across different meters.
+- Handling variations in electricity consumption patterns.
+- Ensuring that anomaly explanations accurately represented the underlying indicators.
+
+---
+
+## 09/11/2026 — ML Pipeline Validation and Testing
+
+### Work Completed
+- Worked on validating the preprocessing and feature engineering pipeline.
+- Reviewed checks for duplicate observations, missing values, timestamp ordering, and invalid data.
+- Examined lag and rolling-window features used in the analytical workflow.
+- Reviewed automated test cases for preprocessing, feature engineering, and anomaly detection.
+- Worked on maintaining consistency between the analytical outputs and the application requirements.
+
+### Learning
+Understood the importance of automated testing and data validation in improving the reliability of machine learning pipelines.
+
+### Challenges Faced
+- Handling large volumes of smart-meter observations.
+- Maintaining the correct chronological order of time-series data.
+- Ensuring that invalid input data was identified during preprocessing.
+
+---
+
+## 16/11/2026 — Forecasting Development and Analytical Output Preparation
+
+### Work Completed
+- Continued work on the short-term load forecasting component.
+- Reviewed the use of HistGradientBoostingRegressor for predicting electricity consumption.
+- Examined the chronological separation of training and testing observations.
+- Worked on preparing analytical results for consumption charts, anomaly summaries, and forecasting visualisations.
+- Reviewed the use of Parquet files for storing processed analytical outputs.
+
+### Learning
+Gained a better understanding of time-series forecasting, model evaluation, and efficient storage of large analytical datasets.
+
+### Challenges Faced
+- Processing large datasets efficiently.
+- Handling missing historical observations.
+- Preparing model outputs in a format suitable for application integration.
+
+---
+
+## 24/11/2026 — FastAPI Service and Backend Integration
+
+### Work Completed
+- Participated in integrating the machine learning pipeline with the FastAPI service.
+- Reviewed endpoints for consumption analytics, anomaly detection, meter information, and forecasting.
+- Worked on ensuring that processed analytical outputs could be accessed by the Express backend.
+- Participated in reviewing the deployment configuration of the ML service on Render.
+- Checked the availability of analytical results in the integrated MeterIQ application.
+
+### Learning
+Understood how machine learning models can be integrated into a software application using APIs and deployed as an independent service.
+
+### Challenges Faced
+- Managing large analytical artifacts during deployment.
+- Maintaining consistency between ML service responses and backend requirements.
+- Handling unavailable data and service errors.
+
+---
+
+## 27/11/2026 — Forward Forecasting and Final ML Review
+
+### Work Completed
+- Reviewed the seven-day forward forecasting functionality of MeterIQ.
+- Examined the use of hourly consumption data, historical lag features, and rolling averages.
+- Reviewed the distinction between historical prediction results and forward forecasts.
+- Checked the presentation of anomaly indicators, risk classifications, and forecasting results in the application.
+- Reviewed the limitations associated with historical smart-meter data and the absence of confirmed theft labels.
+
+### Learning
+Developed a clearer understanding of the difference between historical model evaluation and future consumption forecasting. Learned the importance of communicating model and dataset limitations.
+
+### Challenges Faced
+- Handling uncertainty in future consumption predictions.
+- Ensuring that forecasting results were interpreted within the available data coverage.
+- Presenting anomaly flags as indicators requiring further investigation.
+
+---
+
+## 01/12/2026 — Final System Testing and Documentation
+
+### Work Completed
+- Participated in the final functional testing of the MeterIQ application.
+- Reviewed consumption analytics, anomaly detection, risk explanations, and load forecasting functionality.
+- Checked the availability of analytical outputs and report exports.
+- Participated in preparing the final test case document and updating the Gantt chart.
+- Reviewed the machine learning methodology, system diagrams, and project report for final submission.
+
+### Learning
+Understood how machine learning development, system integration, software testing, and technical documentation contribute to the completion of a software engineering project.
+
+### Challenges Faced
+- Ensuring consistency between analytical results and application functionality.
+- Presenting complex technical information in an understandable manner.
+- Completing the final documentation and system verification.
+
+---
+
+## Overall Progress
+
+Throughout the MeterIQ project, my contributions focused on data flow diagrams, system modelling, exploratory data analysis, data preprocessing, feature engineering, anomaly detection, load forecasting, ML pipeline validation, API integration, and project documentation.
+
+The project provided practical experience in working with real-world smart-meter data and integrating machine learning techniques into a complete software application.
+
+The final MeterIQ platform brings together smart-meter analytics, explainable anomaly detection, load forecasting, and investigation support to assist electricity distribution utilities in analysing consumption patterns and making informed operational decisions.
