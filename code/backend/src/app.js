@@ -64,6 +64,7 @@ app.use("/api/forecast", require("./routes/forecastRoutes"));
 app.use("/api/analytics", require("./routes/analyticsRoutes"));
 app.use("/api/investigations", require("./routes/investigationRoutes"));
 app.use("/api/reports", require("./routes/reportRoutes"));
+app.use("/api/billing", require("./routes/billingRoutes"));
 
 // Render liveness check
 app.get("/health", (req, res) => {

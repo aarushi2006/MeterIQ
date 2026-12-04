@@ -3635,3 +3635,40 @@ button.secondary:hover {
     animation: none !important;
   }
 }
+
+
+/* Customer billing */
+.customer-billing {
+  width: min(68rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+.customer-billing-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.customer-billing-header h1 { margin: .25rem 0; }
+.customer-billing-header p { margin: 0; }
+.customer-billing-brand { color: var(--muted); font-weight: 700; }
+.customer-billing-notice, .customer-billing-error {
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .8rem 1rem;
+  overflow-wrap: anywhere;
+}
+.customer-billing-error { border-color: #b44949; }
+.customer-billing-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+.customer-bill h2 { margin: 0; font-size: 1.125rem; }
+.customer-bill-total { margin: .25rem 0 .8rem; font-size: 1.6rem; font-weight: 700; }
+.customer-bill dl > div { display: flex; gap: 1rem; justify-content: space-between; padding-block: .3rem; }
+.customer-bill dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.customer-bill-receipt { overflow-wrap: anywhere; }
+.customer-bill-confirm button { margin: 0 .5rem .5rem 0; }

@@ -363,3 +363,35 @@ the Express API and FastAPI service, **MongoDB Atlas** for persistence, plus the
 environment matrix and post-deploy verification commands. `render.yaml` is a
 ready-to-apply Render Blueprint. The frontend is **not** deployed to GitHub
 Pages; the Pages site in this repository remains the MkDocs documentation.
+
+## Customer billing
+
+The Controller can create a **Customer** account in User Management. Customers
+sign in through the existing login page and land in **My electricity bills**.
+The page shows up to 24 recent monthly statements, including the meter, usage
+in kWh, amount in INR, and due date.
+
+To issue a statement, use a Controller session to send
+`POST /api/billing/bills` with this JSON shape:
+
+```json
+{
+  "customerId": "<customer account ID>",
+  "meterId": "HOME-101",
+  "month": "2026-11",
+  "dueDate": "2026-12-15",
+  "usageKwh": 154.5,
+  "amountPaise": 118250
+}
+```
+
+Use fictional statements and set `BILLING_DEMO_PAYMENTS=true` on a demo
+backend to show the in-app payment confirmation and receipt. The demo records
+a simulated payment and has no payment provider or card collection.
+
+### Billing walkthrough
+
+Open **Try customer billing with sample bills** from the MeterIQ sign-in
+screen. The walkthrough uses sample statements and saves simulated receipts
+in the browser. The regular frontend build includes it at
+`/billing-demo.html` without requiring an account or an API connection.

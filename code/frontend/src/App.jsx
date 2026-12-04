@@ -17,6 +17,7 @@ import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import About from "./pages/About";
 import UserManagement from "./pages/UserManagement";
+import CustomerBilling from "./pages/CustomerBilling";
 import { authService } from "./services/authService";
 import { getPreferences } from "./services/preferences";
 import "./styles.css";
@@ -249,6 +250,10 @@ function AppShell() {
         <Login onLogin={handleLogin} />
       </main>
     );
+  }
+
+  if (currentUser.role === "customer") {
+    return <CustomerBilling key={currentUser.id} user={currentUser} onLogout={handleLogout} />;
   }
 
   return (

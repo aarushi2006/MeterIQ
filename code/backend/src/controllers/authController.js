@@ -113,7 +113,7 @@ exports.listUsers = async (req, res) => {
   }
 };
 
-// Controller: create Analyst or Supervisor.
+// Controller: create an operations user or customer.
 exports.createUser = async (req, res) => {
   try {
     const { fullName, email, password, role } = req.body || {};
@@ -124,9 +124,9 @@ exports.createUser = async (req, res) => {
       });
     }
 
-    if (!["analyst", "supervisor"].includes(role)) {
+    if (!["analyst", "supervisor", "customer"].includes(role)) {
       return res.status(400).json({
-        message: "Role must be analyst or supervisor.",
+        message: "Role must be analyst, supervisor or customer.",
       });
     }
 
@@ -186,6 +186,10 @@ exports.updateUser = async (req, res) => {
     }
 
     if (role !== undefined) {
+      if (user.role === "customer") {
+        return res.status(400).json({ message: "Create a separate operations account instead of reassigning customer access." });
+      }
+
       if (!["analyst", "supervisor"].includes(role)) {
         return res.status(400).json({
           message: "Role must be analyst or supervisor.",
