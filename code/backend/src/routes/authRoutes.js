@@ -36,4 +36,11 @@ router.patch(
   authController.updateUser
 );
 
+router.put(
+  "/users/:id/password",
+  protect,
+  authorize("admin"),
+  authController.resetPassword
+);
+
 module.exports = router;

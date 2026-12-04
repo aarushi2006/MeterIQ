@@ -109,6 +109,37 @@ describe("MeterIQ Authentication and User Management API", function () {
     expect(response.body.users[0]).to.not.have.property("password");
   });
 
+  it("lets a Controller reset a customer's password without revealing credentials", async function () {
+    const email = "customer-reset@meteriq.test";
+    const customer = await User.create({ fullName: "Customer", email, password: "password123", role: "customer" });
+    const previousToken = await login(email);
+    const route = `/api/auth/users/${customer.id}/password`;
+    const newPassword = "fixture-new-password";
+    await request(app).put(route).set("Authorization", `Bearer ${analystToken}`).send({ newPassword }).expect(403);
+    await request(app).put(route).set("Authorization", `Bearer ${adminToken}`).send({ newPassword: "é".repeat(37) }).expect(400);
+    const reset = await request(app).put(route).set("Authorization", `Bearer ${adminToken}`).send({ newPassword }).expect(204);
+    expect(reset.text).to.equal("");
+    expect((await User.findById(customer.id)).password).not.to.equal(newPassword);
+    await request(app).get("/api/auth/me").set("Authorization", `Bearer ${previousToken}`).expect(401);
+    await request(app).post("/api/auth/login").send({ email, password: "password123" }).expect(401);
+    const nextToken = await login(email, newPassword);
+    await request(app).get("/api/auth/me").set("Authorization", `Bearer ${nextToken}`).expect(200);
+    const response = await request(app).get("/api/auth/users").set("Authorization", `Bearer ${adminToken}`).expect(200);
+    expect(response.body.users.find((user) => user.id === customer.id)).not.to.have.property("password");
+  });
+
+  it("requires the current password for a Controller changing their own password", async function () {
+    const other = await User.create({ fullName: "Other Controller", email: "other-controller@meteriq.test", password: "password123", role: "admin" });
+    const newPassword = "fixture-controller-new";
+    const bearer = `Bearer ${adminToken}`;
+    await request(app).put(`/api/auth/users/${other.id}/password`).set("Authorization", bearer).send({ newPassword }).expect(403);
+    const route = `/api/auth/users/${admin.id}/password`;
+    await request(app).put(route).set("Authorization", bearer).send({ currentPassword: "wrong", newPassword }).expect(403);
+    await request(app).put(route).set("Authorization", bearer).send({ currentPassword: "password123", newPassword }).expect(204);
+    await request(app).get("/api/auth/me").set("Authorization", bearer).expect(401);
+    await login(admin.email, newPassword);
+  });
+
   it("should allow Controller to create an Analyst", async function () {
     const response = await request(app)
       .post("/api/auth/users")

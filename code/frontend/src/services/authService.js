@@ -84,6 +84,13 @@ export const authService = {
     });
   },
 
+  async resetPassword(id, newPassword, currentPassword) {
+    return apiClient(`/auth/users/${encodeURIComponent(id)}/password`, {
+      method: "PUT",
+      body: JSON.stringify({ newPassword, currentPassword }),
+    });
+  },
+
   async logout() {
     try {
       if (this.getToken()) {

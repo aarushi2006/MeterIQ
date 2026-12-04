@@ -42,6 +42,9 @@ export default function UserManagement({ onShowToast }) {
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [billingCustomer, setBillingCustomer] = useState(null);
+  const [passwordUser, setPasswordUser] = useState(null);
+  const [passwordError, setPasswordError] = useState("");
+  const isOwnPassword = Boolean(passwordUser && passwordUser.id === authService.getCurrentUser()?.id);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -124,6 +127,36 @@ export default function UserManagement({ onShowToast }) {
       setSaving(false);
     }
   };
+
+  function openPasswordReset(user) {
+    setPasswordError("");
+    setPasswordUser(user);
+  }
+
+  async function handlePasswordReset(event) {
+    event.preventDefault();
+    const { currentPassword, newPassword, confirmation } = Object.fromEntries(new FormData(event.currentTarget));
+    if (newPassword !== confirmation) {
+      setPasswordError("The new passwords must match.");
+      return;
+    }
+    setSaving(true);
+    setPasswordError("");
+    try {
+      await authService.resetPassword(passwordUser.id, newPassword, currentPassword);
+      setPasswordUser(null);
+      if (isOwnPassword) {
+        await authService.logout();
+        window.location.reload();
+        return;
+      }
+      onShowToast?.("Password reset. The user must sign in again.", "success");
+    } catch (failure) {
+      setPasswordError(failure.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const handleRoleChange = async (user, role) => {
     if (role === user.role) return;
@@ -314,9 +347,9 @@ export default function UserManagement({ onShowToast }) {
 
                     <td>
                       {user.role === "admin" ? (
-                        <span className="muted-text">
-                          Controller protected
-                        </span>
+                        user.id === authService.getCurrentUser()?.id ? (
+                          <button className="secondary" onClick={() => openPasswordReset(user)}>Change my password</button>
+                        ) : <span className="muted-text">Controller protected</span>
                       ) : (
                         <div className="um-actions">
                           <select
@@ -332,6 +365,9 @@ export default function UserManagement({ onShowToast }) {
                             {user.role === "customer" && <option value="customer">Customer</option>}
                           </select>
 
+                          <button className="secondary" aria-label={`Reset password for ${user.fullName}`} onClick={() => openPasswordReset(user)}>
+                            Reset password
+                          </button>
                           {user.role === "customer" && user.isActive !== false && (
                             <button className="secondary" aria-label={`Manage bills for ${user.fullName}`} onClick={() => setBillingCustomer(user)}>
                               Manage bills
@@ -364,10 +400,34 @@ export default function UserManagement({ onShowToast }) {
         </div>
 
         <p className="panel-footnote">
-          Controller accounts are protected from modification through this
-          interface. Role changes and account status are enforced by the API.
+          Controller accounts manage their own passwords. Password changes end the affected account’s existing sessions.
         </p>
       </section>
+
+      {passwordUser && (
+        <div className="modal-backdrop">
+          <section className="modal-card um-create-modal" role="dialog" aria-modal="true" aria-labelledby="password-reset-title">
+            <div className="modal-header">
+              <h3 id="password-reset-title">{isOwnPassword ? "Change my password" : `Reset password for ${passwordUser.fullName}`}</h3>
+            </div>
+            <form onSubmit={handlePasswordReset}>
+              <div className="modal-body um-form">
+                {isOwnPassword && (
+                  <label>Current password<input name="currentPassword" type="password" autoComplete="current-password" required /></label>
+                )}
+                <label>New password<input name="newPassword" type="password" autoComplete="new-password" minLength={8} required /></label>
+                <label>Confirm new password<input name="confirmation" type="password" autoComplete="new-password" minLength={8} required /></label>
+                <p className="muted-text">The account will need to sign in again with the new password.</p>
+                {passwordError && <p role="alert">{passwordError}</p>}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="secondary" onClick={() => setPasswordUser(null)} disabled={saving}>Cancel</button>
+                <button type="submit" className="primary" disabled={saving}>{saving ? "Saving…" : "Save password"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {showCreate && (
         <div

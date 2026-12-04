@@ -1,6 +1,8 @@
 
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
+const asyncHandler = require("../utils/asyncHandler");
 require("dotenv").config();
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -13,7 +15,7 @@ if (!JWT_SECRET) {
 
 function issueToken(user) {
   return jwt.sign(
-    { id: user._id },
+    { id: user._id, sessionVersion: user.sessionVersion ?? 0 },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN }
   );
@@ -222,3 +224,32 @@ exports.updateUser = async (req, res) => {
     });
   }
 };
+
+exports.resetPassword = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { newPassword, currentPassword } = req.body || {};
+  res.set("Cache-Control", "no-store");
+  if (!mongoose.isObjectIdOrHexString(id) || typeof newPassword !== "string" ||
+      newPassword.length < 8 || !newPassword.trim() || Buffer.byteLength(newPassword, "utf8") > 72) {
+    return res.status(400).json({ message: "Enter a valid account and a new password of at least 8 characters and at most 72 UTF-8 bytes." });
+  }
+  const target = await User.findById(id).select("role password");
+  if (!target) return res.status(404).json({ message: "User not found." });
+  const isSelf = String(target._id) === req.user.id;
+  if (target.role === "admin" && !isSelf) {
+    return res.status(403).json({ message: "Only a Controller can change their own password." });
+  }
+  if (isSelf && (typeof currentPassword !== "string" ||
+      !await target.comparePassword(currentPassword))) {
+    return res.status(403).json({ message: "Your current password is incorrect." });
+  }
+  const password = await User.hashPassword(newPassword);
+  const updated = await User.updateOne(
+    { _id: target._id, role: target.role, password: target.password },
+    { $set: { password }, $inc: { sessionVersion: 1 } }
+  );
+  if (!updated.matchedCount) {
+    return res.status(409).json({ message: "The account changed. Reopen the form and try again." });
+  }
+  return res.status(204).end();
+});
