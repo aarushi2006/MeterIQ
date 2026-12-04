@@ -25,6 +25,7 @@ import "./styles.css";
 function AppShell() {
   const [currentUser, setCurrentUser] = useState(null);
   const [booting, setBooting] = useState(true);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [page, setPage] = useState("dashboard");
   const [selectedMeterId, setSelectedMeterId] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -97,6 +98,7 @@ function AppShell() {
 
   const handleLogin = (user) => {
     setCurrentUser(user);
+    setSwitchingAccount(false);
     setPage("dashboard");
 
     addToast(
@@ -105,15 +107,15 @@ function AppShell() {
     );
   };
 
-  const handleLogout = async () => {
-    await authService.logout();
-
+  function endSession(switchAccount = false) {
+    void authService.logout();
     setCurrentUser(null);
+    setSwitchingAccount(switchAccount);
     setPage("dashboard");
     setSelectedMeterId(null);
-
-    addToast("Logged out successfully", "info");
-  };
+    setIsMobileMenuOpen(false);
+    if (!switchAccount) addToast("Logged out successfully", "info");
+  }
 
   const openMeter = useCallback(
     (meter) => {
@@ -247,13 +249,20 @@ function AppShell() {
   if (!currentUser) {
     return (
       <main className="login-main">
-        <Login onLogin={handleLogin} />
+        <Login onLogin={handleLogin} switchingAccount={switchingAccount} />
       </main>
     );
   }
 
   if (currentUser.role === "customer") {
-    return <CustomerBilling key={currentUser.id} user={currentUser} onLogout={handleLogout} />;
+    return (
+      <CustomerBilling
+        key={currentUser.id}
+        user={currentUser}
+        onLogout={() => endSession()}
+        onSwitchAccount={() => endSession(true)}
+      />
+    );
   }
 
   return (
@@ -261,7 +270,8 @@ function AppShell() {
       <Sidebar
         page={page}
         setPage={setPage}
-        onLogout={handleLogout}
+        onLogout={() => endSession()}
+        onSwitchAccount={() => endSession(true)}
         role={currentUser.role}
         user={currentUser}
         isMobileOpen={isMobileMenuOpen}

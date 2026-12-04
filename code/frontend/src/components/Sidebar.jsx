@@ -142,6 +142,7 @@ export default function Sidebar({
   page,
   setPage,
   onLogout,
+  onSwitchAccount,
   role,
   user,
   isMobileOpen,
@@ -297,6 +298,19 @@ export default function Sidebar({
           )}
         </div>
       </div>
+
+      <button
+        type="button"
+        className="logout-btn switch-account-btn"
+        onClick={onSwitchAccount}
+        aria-label="Switch account"
+        title={collapsed ? "Switch account" : undefined}
+      >
+        <span className="nav-icon" aria-hidden="true">
+          <Icon name="user-management" />
+        </span>
+        {!collapsed && <span className="nav-label">Switch account</span>}
+      </button>
 
       <button
         className="logout-btn"

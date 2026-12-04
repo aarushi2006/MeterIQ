@@ -92,16 +92,12 @@ export const authService = {
   },
 
   async logout() {
+    const request = this.getToken() ? apiClient("/auth/logout", { method: "POST" }) : null;
+    clearSession();
     try {
-      if (this.getToken()) {
-        await apiClient("/auth/logout", {
-          method: "POST",
-        });
-      }
+      await request;
     } catch {
-      // Local logout must still work if the API is unavailable.
-    } finally {
-      clearSession();
+      // The local session has already ended.
     }
   },
 

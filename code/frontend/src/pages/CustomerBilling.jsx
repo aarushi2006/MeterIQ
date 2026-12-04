@@ -18,7 +18,7 @@ const defaultBilling = {
   pay: (id) => apiClient(`/billing/bills/${id}/demo-payment`, { method: "POST" }),
 };
 
-export default function CustomerBilling({ user, onLogout, billing = defaultBilling }) {
+export default function CustomerBilling({ user, onLogout, onSwitchAccount, billing = defaultBilling }) {
   const [statement, setStatement] = useState(null);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(null);
@@ -60,7 +60,12 @@ export default function CustomerBilling({ user, onLogout, billing = defaultBilli
           <h1>My electricity bills</h1>
           <p>{user ? `Signed in as ${user.fullName || user.email}` : "Explore with sample household bills."}</p>
         </div>
-        {onLogout && <button className="secondary" onClick={onLogout}>Sign out</button>}
+        {onLogout && (
+          <div className="customer-billing-account-actions">
+            {onSwitchAccount && <button type="button" className="primary" onClick={onSwitchAccount}>Switch account</button>}
+            <button type="button" className="secondary" onClick={onLogout}>Sign out</button>
+          </div>
+        )}
       </header>
 
       {(statement?.demoPaymentsEnabled || statement?.bills.some((bill) => bill.demoPaymentAllowed)) && (
