@@ -101,6 +101,36 @@ describe("MeterIQ customer billing", function () {
     assert.equal((await pay(bill.id, "customer")).status, 403);
     assert.equal((await Bill.findById(bill.id).lean()).demoPayment, undefined);
   });
+  it("downloads PDFs for the owner and offers a receipt only after demo payment", async function () {
+    const document = (kind) => request(app).get(`/api/billing/bills/${bill.id}/${kind}.pdf`);
+    const readBuffer = (response, done) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => done(null, Buffer.concat(chunks)));
+      response.on("error", (error) => done(error));
+    };
+
+    assert.equal((await document("bill")).status, 401);
+    assert.equal((await withToken(document("bill"), "neighbour")).status, 404);
+    assert.equal((await withToken(document("bill"), "admin")).status, 403);
+    assert.equal((await withToken(document("receipt"), "customer")).status, 404);
+
+    const monthly = await withToken(document("bill"), "customer").buffer(true).parse(readBuffer);
+    assert.equal(monthly.status, 200);
+    assert.equal(monthly.headers["content-type"], "application/pdf");
+    assert.equal(monthly.headers["cache-control"], "no-store");
+    assert.match(monthly.headers["content-disposition"], /meteriq-bill-2026-11-HOME-101[.]pdf/);
+    assert.match(monthly.body.toString("ascii", 0, 8), /^%PDF-/);
+
+    assert.equal((await pay(bill.id, "customer")).status, 200);
+    assert.equal((await withToken(document("receipt"), "neighbour")).status, 404);
+    const receipt = await withToken(document("receipt"), "customer").buffer(true).parse(readBuffer);
+    assert.equal(receipt.status, 200);
+    assert.equal(receipt.headers["content-type"], "application/pdf");
+    assert.match(receipt.headers["content-disposition"], /meteriq-receipt-2026-11-HOME-101[.]pdf/);
+    assert.match(receipt.body.toString("ascii", 0, 8), /^%PDF-/);
+  });
+
   it("allows a controller to enable one demo bill without enabling another", async function () {
     delete process.env.BILLING_DEMO_PAYMENTS;
     const access = (customer, account, enabled) => withToken(request(app)

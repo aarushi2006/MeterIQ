@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BillBreakdown from "../components/BillBreakdown";
-import { apiClient } from "../services/api";
+import { apiClient, downloadFile } from "../services/api";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const shortDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
@@ -17,6 +17,45 @@ const defaultBilling = {
   statement: (signal) => apiClient("/billing/bills", { signal }),
   pay: (id) => apiClient(`/billing/bills/${id}/demo-payment`, { method: "POST" }),
 };
+
+function BillDownloads({ bill }) {
+  const request = useRef(null);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function download(document) {
+    const controller = new AbortController();
+    request.current = controller;
+    setDownloading(true);
+    setError("");
+    try {
+      await downloadFile(`/billing/bills/${encodeURIComponent(bill.id)}/${document}.pdf`, { signal: controller.signal });
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message || "The PDF could not be downloaded.");
+    } finally {
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="customer-billing-account-actions">
+        <button type="button" className="secondary" disabled={downloading} onClick={() => download("bill")}>
+          Download bill PDF
+        </button>
+        {bill.demoPayment && (
+          <button type="button" className="secondary" disabled={downloading} onClick={() => download("receipt")}>
+            Download demo receipt PDF
+          </button>
+        )}
+      </div>
+      {downloading && <p role="status">Preparing PDF…</p>}
+      {error && <p role="alert" className="customer-billing-error">{error}</p>}
+    </>
+  );
+}
 
 export default function CustomerBilling({ user, onLogout, onSwitchAccount, billing = defaultBilling }) {
   const [statement, setStatement] = useState(null);
@@ -107,6 +146,7 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
               ) : (
                 <p>Online payments are currently unavailable.</p>
               )}
+              {user && <BillDownloads bill={bill} />}
             </article>
           ))}
         </section>

@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const BillingMeter = require("../models/BillingMeter");
 const Meter = require("../models/Meter");
 const { billingError, calculateBill, isBillingMonth, maxBillPaise } = require("../services/meterBilling");
+const { renderBillingPdf } = require("../services/billingPdf");
 const CustomerBill = require("../models/CustomerBill");
 const User = require("../models/User");
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -42,6 +43,19 @@ router.get("/bills", authorize("customer"), asyncHandler(async (req, res) => {
     bills: bills.map(billDetails),
     demoPaymentsEnabled: demoPaymentsEnabled(),
   });
+}));
+
+router.get("/bills/:id/:document(bill|receipt).pdf", authorize("customer"), asyncHandler(async (req, res) => {
+  const { id, document } = req.params;
+  if (!mongoose.isObjectIdOrHexString(id)) throw billingError(404, "Bill not found.");
+  const bill = await CustomerBill.findOne({ _id: id, customer: req.user.id }).lean();
+  if (!bill) throw billingError(404, "Bill not found.");
+  if (document === "receipt" && !bill.demoPayment?.reference) {
+    throw billingError(404, "No demo payment receipt is available for this bill.");
+  }
+  const pdf = await renderBillingPdf(billDetails(bill), document);
+  const meter = bill.meterId.replace(/[^a-z0-9_-]+/gi, "-");
+  res.attachment(`meteriq-${document}-${bill.month}-${meter}.pdf`).send(pdf);
 }));
 
 const activeCustomer = (customerId) => User.exists({ _id: customerId, role: "customer", isActive: { $ne: false } });
