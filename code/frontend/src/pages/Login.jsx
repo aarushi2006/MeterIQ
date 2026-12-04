@@ -110,8 +110,7 @@ export default function Login({ onLogin }) {
               <h1>Welcome back</h1>
 
               <p>
-                Sign in with your MeterIQ account. Roles are assigned
-                by the server.
+                Sign in to view your electricity bills or open your staff dashboard.
               </p>
             </div>
 
@@ -127,7 +126,7 @@ export default function Login({ onLogin }) {
               noValidate
             >
               <div className="input-group">
-                <label htmlFor="login-email">Work Email</label>
+                <label htmlFor="login-email">Email</label>
 
                 <div className="input-field-wrap">
                   <input

@@ -75,3 +75,7 @@ exports.authorize = (...roles) => {
     return next();
   };
 };
+
+const authorizeOperations = exports.authorize("analyst", "supervisor", "admin");
+exports.protectOperations = (req, res, next) =>
+  exports.protect(req, res, () => authorizeOperations(req, res, next));

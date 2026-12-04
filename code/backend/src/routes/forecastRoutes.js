@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const forecastController = require("../controllers/forecastController");
-const { protect } = require("../middleware/authMiddleware");
+const { protectOperations } = require("../middleware/authMiddleware");
 
 function byQuery(req, res, next) {
   if (!req.query.meterId) {
@@ -11,8 +11,8 @@ function byQuery(req, res, next) {
   return forecastController.getMeterForecast(req, res, next);
 }
 
-router.get("/meta", protect, forecastController.getForecastMeta);
-router.get("/", protect, byQuery);
-router.get("/meters/:meterId", protect, forecastController.getMeterForecast);
+router.get("/meta", protectOperations, forecastController.getForecastMeta);
+router.get("/", protectOperations, byQuery);
+router.get("/meters/:meterId", protectOperations, forecastController.getMeterForecast);
 
 module.exports = router;

@@ -1,11 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const anomalyController = require("../controllers/anomalyController");
-const { protect } = require("../middleware/authMiddleware");
+const { protectOperations } = require("../middleware/authMiddleware");
 
-router.get("/summary", protect, anomalyController.getGlobalSummary);
-router.get("/status", protect, anomalyController.getAnomalyStatus);
-router.get("/meters/:meterId", protect, anomalyController.getMeterAnomalies);
-router.get("/", protect, anomalyController.getAnomalies);
+router.get("/summary", protectOperations, anomalyController.getGlobalSummary);
+router.get("/status", protectOperations, anomalyController.getAnomalyStatus);
+router.get("/meters/:meterId", protectOperations, anomalyController.getMeterAnomalies);
+router.get("/", protectOperations, anomalyController.getAnomalies);
 
 module.exports = router;

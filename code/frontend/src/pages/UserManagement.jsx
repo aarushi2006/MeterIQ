@@ -15,6 +15,7 @@ function RoleBadge({ role }) {
     admin: "Controller",
     supervisor: "Supervisor",
     analyst: "Analyst",
+    customer: "Customer",
   }[role] || role;
 
   return <span className={`um-role um-role-${role}`}>{label}</span>;
@@ -248,6 +249,7 @@ export default function UserManagement({ onShowToast }) {
             <option value="analyst">Analysts</option>
             <option value="supervisor">Supervisors</option>
             <option value="admin">Controllers</option>
+            <option value="customer">Customers</option>
           </select>
         </div>
 
@@ -314,13 +316,14 @@ export default function UserManagement({ onShowToast }) {
                           <select
                             aria-label={`Change role for ${user.fullName}`}
                             value={user.role}
-                            disabled={updatingId === user.id}
+                            disabled={updatingId === user.id || user.role === "customer"}
                             onChange={(event) =>
                               handleRoleChange(user, event.target.value)
                             }
                           >
                             <option value="analyst">Analyst</option>
                             <option value="supervisor">Supervisor</option>
+                            {user.role === "customer" && <option value="customer">Customer</option>}
                           </select>
 
                           <button
@@ -428,6 +431,7 @@ export default function UserManagement({ onShowToast }) {
                   >
                     <option value="analyst">Analyst</option>
                     <option value="supervisor">Supervisor</option>
+                    <option value="customer">Customer</option>
                   </select>
                 </label>
 

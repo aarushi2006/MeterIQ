@@ -1,15 +1,15 @@
 const express = require("express");
 const router = express.Router();
 const reportController = require("../controllers/reportController");
-const { protect } = require("../middleware/authMiddleware");
+const { protectOperations } = require("../middleware/authMiddleware");
 
-router.get("/summary", protect, reportController.getSummary);
-router.get("/meters.csv", protect, reportController.exportMeters);
-router.get("/anomalies.csv", protect, reportController.exportAnomalies);
-router.get("/regional.csv", protect, reportController.exportRegional);
+router.get("/summary", protectOperations, reportController.getSummary);
+router.get("/meters.csv", protectOperations, reportController.exportMeters);
+router.get("/anomalies.csv", protectOperations, reportController.exportAnomalies);
+router.get("/regional.csv", protectOperations, reportController.exportRegional);
 router.get(
   "/investigations.csv",
-  protect,
+  protectOperations,
   reportController.exportInvestigations
 );
 

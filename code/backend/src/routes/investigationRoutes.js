@@ -1,35 +1,35 @@
 const express = require("express");
 const router = express.Router();
 const investigationController = require("../controllers/investigationController");
-const { protect, authorize } = require("../middleware/authMiddleware");
+const { protectOperations, authorize } = require("../middleware/authMiddleware");
 
-router.get("/", protect, investigationController.getInvestigations);
+router.get("/", protectOperations, investigationController.getInvestigations);
 router.get(
   "/analysts",
-  protect,
+  protectOperations,
   authorize("supervisor", "admin"),
   investigationController.getEligibleAnalysts
 );
-router.get("/:id", protect, investigationController.getInvestigation);
+router.get("/:id", protectOperations, investigationController.getInvestigation);
 router.post(
   "/",
-  protect,
+  protectOperations,
   authorize("supervisor", "admin"),
   investigationController.createInvestigation
 );
 router.patch(
   "/:id/status",
-  protect,
+  protectOperations,
   authorize("supervisor", "admin"),
   investigationController.updateStatus
 );
 router.patch(
   "/:id",
-  protect,
+  protectOperations,
   authorize("supervisor", "admin"),
   investigationController.updateStatus
 );
-router.patch("/:id/progress", protect, investigationController.updateAnalystProgress);
-router.post("/:id/notes", protect, investigationController.addNote);
+router.patch("/:id/progress", protectOperations, investigationController.updateAnalystProgress);
+router.post("/:id/notes", protectOperations, investigationController.addNote);
 
 module.exports = router;
