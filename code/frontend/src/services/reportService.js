@@ -1,4 +1,4 @@
-import { apiClient, apiDownload } from "./api";
+import { apiClient, downloadFile } from "./api";
 
 function query(params = {}) {
   const search = new URLSearchParams();
@@ -9,17 +9,6 @@ function query(params = {}) {
   });
   const text = search.toString();
   return text ? `?${text}` : "";
-}
-
-function triggerDownload({ blob, filename }) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }
 
 export const reportService = {
@@ -38,8 +27,6 @@ export const reportService = {
     const route = routes[type];
     if (!route) throw new Error(`Unknown report type: ${type}`);
 
-    const file = await apiDownload(`${route}${query(filters)}`);
-    triggerDownload(file);
-    return file.filename;
+    return downloadFile(`${route}${query(filters)}`);
   },
 };
