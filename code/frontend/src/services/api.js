@@ -55,7 +55,7 @@ async function request(endpoint, options = {}) {
       (payload && (payload.message || payload.detail)) ||
       `Request failed with status ${response.status}`;
 
-    if (response.status === 401 && token && !endpoint.startsWith("/auth/")) {
+    if (response.status === 401 && token && getToken() === token && !endpoint.startsWith("/auth/")) {
       clearSession();
       window.dispatchEvent(new CustomEvent("meteriq:unauthorized"));
     }

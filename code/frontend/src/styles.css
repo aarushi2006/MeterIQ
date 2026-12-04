@@ -386,6 +386,16 @@ aside nav button.active {
   background: rgba(239,68,68,0.18);
 }
 
+.logout-btn.switch-account-btn {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.logout-btn.switch-account-btn:hover {
+  background: rgba(148, 163, 184, 0.22);
+}
+
 /* =====================================================
    HEADER
    ===================================================== */
@@ -3651,6 +3661,7 @@ button.secondary:hover {
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
+.customer-billing-account-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .customer-billing-header h1 { margin: .25rem 0; }
 .customer-billing-header p { margin: 0; }
 .customer-billing-brand { color: var(--muted); font-weight: 700; }

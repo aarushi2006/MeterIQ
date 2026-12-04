@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { authService } from "../services/authService";
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, switchingAccount = false }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(!switchingAccount);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -107,10 +107,12 @@ export default function Login({ onLogin }) {
             <div className="form-brand-header">
               <span className="eyebrow">METERIQ PORTAL</span>
 
-              <h1>Welcome back</h1>
+              <h1>{switchingAccount ? "Sign in to another account" : "Welcome back"}</h1>
 
               <p>
-                Sign in to view your electricity bills or open your staff dashboard.
+                {switchingAccount
+                  ? "Use the email and password for the account you want to open."
+                  : "Sign in to view your electricity bills or open your staff dashboard."}
               </p>
             </div>
 
