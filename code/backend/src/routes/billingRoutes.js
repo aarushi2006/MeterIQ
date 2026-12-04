@@ -10,6 +10,7 @@ const { protect, authorize } = require("../middleware/authMiddleware");
 const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
+const demoPaymentsEnabled = () => process.env.BILLING_DEMO_PAYMENTS === "true";
 
 function billDetails(bill) {
   return {
@@ -21,6 +22,7 @@ function billDetails(bill) {
     dueDate: bill.dueDate.toISOString().slice(0, 10),
     ...(bill.breakdown?.start && { breakdown: bill.breakdown }),
     ...(bill.createdAt && { issuedAt: bill.createdAt.toISOString() }),
+    demoPaymentAllowed: bill.demoPaymentAllowed === true,
     demoPayment: bill.demoPayment?.reference ? bill.demoPayment : null,
   };
 }
@@ -38,7 +40,7 @@ router.get("/bills", authorize("customer"), asyncHandler(async (req, res) => {
     .lean();
   res.json({
     bills: bills.map(billDetails),
-    demoPaymentsEnabled: process.env.BILLING_DEMO_PAYMENTS === "true",
+    demoPaymentsEnabled: demoPaymentsEnabled(),
   });
 }));
 
@@ -48,8 +50,11 @@ const meterIdFrom = (value) => typeof value === "string" ? value.trim() : "";
 router.get("/customers/:customerId/meters", authorize("admin"), asyncHandler(async (req, res) => {
   const { customerId } = req.params;
   if (!mongoose.isObjectIdOrHexString(customerId)) throw billingError(400, "Invalid customer account.");
-  const meters = await BillingMeter.find({ customer: customerId }).sort({ meterId: 1 }).select("meterId firstMonth -_id").lean();
-  res.json({ meters });
+  const [meters, bills] = await Promise.all([
+    BillingMeter.find({ customer: customerId }).sort({ meterId: 1 }).select("meterId firstMonth -_id").lean(),
+    CustomerBill.find({ customer: customerId, amountPaise: { $gt: 0 } }).sort({ month: -1, meterId: 1 }).limit(24).lean(),
+  ]);
+  res.json({ meters, bills: bills.map(billDetails) });
 }));
 
 router.post("/customers/:customerId/meters", authorize("admin"), asyncHandler(async (req, res) => {
@@ -136,24 +141,38 @@ router.post("/bills", authorize("admin"), asyncHandler(async (req, res) => {
   }
 }));
 
-router.post("/bills/:id/demo-payment", authorize("customer"), asyncHandler(async (req, res) => {
-  if (process.env.BILLING_DEMO_PAYMENTS !== "true") {
-    return res.status(403).json({ message: "Demo payments are disabled." });
+router.put("/customers/:customerId/bills/:id/demo-payment-access", authorize("admin"), asyncHandler(async (req, res) => {
+  const { customerId, id } = req.params;
+  const { enabled } = req.body || {};
+  if (![customerId, id].every((value) => mongoose.isObjectIdOrHexString(value)) || typeof enabled !== "boolean") {
+    throw billingError(400, "Choose a customer, bill, and valid demo payment setting.");
   }
+  if (!await activeCustomer(customerId)) throw billingError(404, "Active customer account not found.");
+  const bill = await CustomerBill.findOneAndUpdate(
+    { _id: id, customer: customerId, amountPaise: { $gt: 0 } },
+    { $set: { demoPaymentAllowed: enabled } },
+    { new: true }
+  ).lean();
+  if (!bill) throw billingError(404, "Bill not found.");
+  res.json({ bill: billDetails(bill) });
+}));
 
+router.post("/bills/:id/demo-payment", authorize("customer"), asyncHandler(async (req, res) => {
   if (!mongoose.isObjectIdOrHexString(req.params.id)) {
     return res.status(404).json({ message: "Bill not found." });
   }
   const ownerBill = { _id: req.params.id, customer: req.user.id };
+  const allowedBill = demoPaymentsEnabled() ? ownerBill : { ...ownerBill, demoPaymentAllowed: true };
   // A conditional update makes retries and simultaneous submissions return the same receipt.
   const paid = await CustomerBill.findOneAndUpdate(
-    { ...ownerBill, amountPaise: { $gt: 0 }, "demoPayment.reference": { $exists: false } },
+    { ...allowedBill, amountPaise: { $gt: 0 }, "demoPayment.reference": { $exists: false } },
     { $set: { demoPayment: { reference: `DEMO-${randomUUID()}`, recordedAt: new Date() } } },
     { new: true }
   ).lean();
   const bill = paid ?? await CustomerBill.findOne(ownerBill).lean();
   if (!bill) return res.status(404).json({ message: "Bill not found." });
   if (bill.amountPaise === 0) throw billingError(422, "There is no amount due on this bill.");
+  if (!bill.demoPayment?.reference) throw billingError(403, "Demo payments are disabled for this bill.");
   return res.json({ bill: billDetails(bill) });
 }));
 

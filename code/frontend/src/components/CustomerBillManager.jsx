@@ -16,6 +16,7 @@ function paise(value) {
 
 export default function CustomerBillManager({ customer, onClose }) {
   const [meters, setMeters] = useState(null);
+  const [bills, setBills] = useState([]);
   const [meterId, setMeterId] = useState("");
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -27,9 +28,10 @@ export default function CustomerBillManager({ customer, onClose }) {
   useEffect(() => {
     const request = new AbortController();
     apiClient(assignmentUrl, { signal: request.signal })
-      .then(({ meters: linked }) => {
+      .then(({ meters: linked, bills: recent }) => {
         if (request.signal.aborted) return;
         setMeters(linked);
+        setBills(recent ?? []);
         setMeterId(linked[0]?.meterId ?? "");
       })
       .catch((failure) => { if (!request.signal.aborted) setError(failure.message); });
@@ -78,8 +80,29 @@ export default function CustomerBillManager({ customer, onClose }) {
       const result = await apiClient("/billing/bills/from-meter", {
         method: "POST", body: JSON.stringify({ ...input, approvedPreview }),
       });
-      if (approvedPreview) setNotice(`Bill issued to ${customer.fullName}. It is visible in their account.`);
-      else setPreview({ ...result, input });
+      if (approvedPreview) {
+        if (result.bill.amountPaise > 0) setBills((current) => [result.bill, ...current]);
+        setNotice(`Bill issued to ${customer.fullName}. It is visible in their account.`);
+      } else {
+        setPreview({ ...result, input });
+      }
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setDemoPaymentAccess(bill) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await apiClient(`/billing/customers/${customer.id}/bills/${bill.id}/demo-payment-access`, {
+        method: "PUT", body: JSON.stringify({ enabled: !bill.demoPaymentAllowed }),
+      });
+      setBills((current) => current.map((item) => item.id === bill.id ? result.bill : item));
+      setNotice(result.bill.demoPaymentAllowed ? "Demo payment enabled for this bill." : "Demo payment access removed from this bill.");
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -116,6 +139,23 @@ export default function CustomerBillManager({ customer, onClose }) {
           ))}
           <button className="primary" disabled={busy}>{busy ? "Working…" : "Preview bill"}</button>
         </form>
+      )}
+      {bills.length > 0 && (
+        <div>
+          <h3>Issued bills</h3>
+          <ul>
+            {bills.map((bill) => (
+              <li key={bill.id}>
+                {bill.month} · {bill.meterId} · {currency.format(bill.amountPaise / 100)}{" "}
+                {bill.demoPayment ? "Paid (demo)" : (
+                  <button className="secondary" onClick={() => setDemoPaymentAccess(bill)} disabled={busy}>
+                    {bill.demoPaymentAllowed ? "Disable demo payment" : "Enable demo payment"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {preview && (
         <div>
