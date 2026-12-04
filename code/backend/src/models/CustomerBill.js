@@ -17,6 +17,7 @@ const CustomerBill = new mongoose.Schema({
     fixedPaise: Number,
     taxPaise: Number,
   },
+  demoPaymentAllowed: { type: Boolean, default: false },
   demoPayment: {
     _id: false,
     reference: String,

@@ -8,7 +8,7 @@ const monthDate = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numer
 const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
 function billStatus(bill) {
-  if (bill.demoPayment) return "Demo payment recorded";
+  if (bill.demoPayment) return "Paid (demo)";
   if (bill.amountPaise === 0) return "No amount due";
   return bill.dueDate < new Date().toISOString().slice(0, 10) ? "Overdue" : "Unpaid";
 }
@@ -63,7 +63,7 @@ export default function CustomerBilling({ user, onLogout, billing = defaultBilli
         {onLogout && <button className="secondary" onClick={onLogout}>Sign out</button>}
       </header>
 
-      {statement?.demoPaymentsEnabled && (
+      {(statement?.demoPaymentsEnabled || statement?.bills.some((bill) => bill.demoPaymentAllowed)) && (
         <p className="customer-billing-notice">Demo payments are enabled. This checkout does not charge you or ask for payment details.</p>
       )}
       {error && <p className="customer-billing-error" role="alert">{error}</p>}
@@ -97,7 +97,7 @@ export default function CustomerBilling({ user, onLogout, billing = defaultBilli
                   <button className="primary" onClick={recordDemoPayment} disabled={busy}>{busy ? "Recording…" : "Confirm demo payment"}</button>
                   <button className="secondary" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</button>
                 </div>
-              ) : bill.amountPaise === 0 ? null : statement.demoPaymentsEnabled ? (
+              ) : bill.amountPaise === 0 ? null : (statement.demoPaymentsEnabled || bill.demoPaymentAllowed) ? (
                 <button className="primary" onClick={() => setConfirmation(bill)} disabled={busy}>Try demo payment</button>
               ) : (
                 <p>Online payments are currently unavailable.</p>

@@ -101,6 +101,28 @@ describe("MeterIQ customer billing", function () {
     assert.equal((await pay(bill.id, "customer")).status, 403);
     assert.equal((await Bill.findById(bill.id).lean()).demoPayment, undefined);
   });
+  it("allows a controller to enable one demo bill without enabling another", async function () {
+    delete process.env.BILLING_DEMO_PAYMENTS;
+    const access = (customer, account, enabled) => withToken(request(app)
+      .put(`/api/billing/customers/${jobs[customer].id}/bills/${bill.id}/demo-payment-access`), account).send({ enabled });
+    const other = await issue({ ...sample, month: "2026-10", customerId: jobs.customer.id });
+    assert.equal(other.status, 201);
+    assert.equal((await access("customer", "customer", true)).status, 403);
+    assert.equal((await access("neighbour", "admin", true)).status, 404);
+    assert.equal((await access("customer", "admin", true)).body.bill.demoPaymentAllowed, true);
+    assert.equal((await pay(other.body.bill.id, "customer")).status, 403);
+    assert.equal((await pay(bill.id, "neighbour")).status, 404);
+    assert.equal((await access("customer", "admin", false)).status, 200);
+    assert.equal((await pay(bill.id, "customer")).status, 403);
+    assert.equal((await access("customer", "admin", true)).status, 200);
+    const payment = await pay(bill.id, "customer");
+    assert.equal(payment.status, 200);
+    assert.match(payment.body.bill.demoPayment.reference, /^DEMO-/);
+    assert.equal((await access("customer", "admin", false)).status, 200);
+    const retry = await pay(bill.id, "customer");
+    assert.deepEqual(retry.body.bill.demoPayment, payment.body.bill.demoPayment);
+  });
+
   describe("usage-based statements", function () {
     const meterId = "DATA-101";
     const month = "2020-02";
