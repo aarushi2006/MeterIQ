@@ -371,7 +371,17 @@ sign in through the existing login page and land in **My electricity bills**.
 The page shows up to 24 recent monthly statements, including the meter, usage
 in kWh, amount in INR, and due date.
 
-To issue a statement, use a Controller session to send
+For a statement based on meter records, open **User Management**, choose
+**Manage bills** for the customer, and link a verified meter ID from the Meters
+page with its first eligible month. Enter a completed month, the applicable
+energy rate, fixed charge, taxes, and due date. **Preview bill** shows the
+calculation. **Issue bill** stores the calculation and makes it visible only to
+that customer. The readings must cover the whole month at the dataset's
+three-minute interval. Incomplete readings block issuance. Tariffs are supplied
+by the Controller, and the historical dataset can only generate statements
+for months it covers. A meter can only have one linked account in this version.
+
+The manual statement API remains available for unlinked meters. Use a Controller session to send
 `POST /api/billing/bills` with this JSON shape:
 
 ```json

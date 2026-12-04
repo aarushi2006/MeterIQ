@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import CustomerBillManager from "../components/CustomerBillManager";
 import CardHeader from "../components/CardHeader";
 import { authService } from "../services/authService";
 
@@ -40,6 +41,7 @@ export default function UserManagement({ onShowToast }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [billingCustomer, setBillingCustomer] = useState(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -218,6 +220,10 @@ export default function UserManagement({ onShowToast }) {
         </article>
       </section>
 
+      {billingCustomer && (
+        <CustomerBillManager key={billingCustomer.id} customer={billingCustomer} onClose={() => setBillingCustomer(null)} />
+      )}
+
       <section className="card um-card">
         <CardHeader
           title="Registered users"
@@ -325,6 +331,12 @@ export default function UserManagement({ onShowToast }) {
                             <option value="supervisor">Supervisor</option>
                             {user.role === "customer" && <option value="customer">Customer</option>}
                           </select>
+
+                          {user.role === "customer" && user.isActive !== false && (
+                            <button className="secondary" aria-label={`Manage bills for ${user.fullName}`} onClick={() => setBillingCustomer(user)}>
+                              Manage bills
+                            </button>
+                          )}
 
                           <button
                             className={

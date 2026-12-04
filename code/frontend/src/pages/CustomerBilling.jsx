@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
+import BillBreakdown from "../components/BillBreakdown";
 import { apiClient } from "../services/api";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const shortDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const monthDate = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
-const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
+
+function billStatus(bill) {
+  if (bill.demoPayment) return "Demo payment recorded";
+  if (bill.amountPaise === 0) return "No amount due";
+  return bill.dueDate < new Date().toISOString().slice(0, 10) ? "Overdue" : "Unpaid";
+}
 
 const defaultBilling = {
   statement: (signal) => apiClient("/billing/bills", { signal }),
@@ -73,17 +80,24 @@ export default function CustomerBilling({ user, onLogout, billing = defaultBilli
                 <div><dt>Meter</dt><dd>{bill.meterId}</dd></div>
                 <div><dt>Usage</dt><dd>{units.format(bill.usageKwh)} kWh</dd></div>
                 <div><dt>Due date</dt><dd>{shortDate.format(new Date(bill.dueDate))}</dd></div>
-                <div><dt>Status</dt><dd>{bill.demoPayment ? "Demo payment recorded" : "Unpaid"}</dd></div>
+                {bill.issuedAt && <div><dt>Issued</dt><dd>{shortDate.format(new Date(bill.issuedAt))}</dd></div>}
+                <div><dt>Status</dt><dd>{billStatus(bill)}</dd></div>
               </dl>
+              {bill.breakdown && (
+                <details>
+                  <summary>How this bill was calculated</summary>
+                  <BillBreakdown breakdown={bill.breakdown} />
+                </details>
+              )}
               {bill.demoPayment ? (
-                <p className="customer-bill-receipt">Demo receipt <strong>{bill.demoPayment.reference}</strong></p>
+                <p className="customer-bill-receipt">Demo receipt <strong>{bill.demoPayment.reference}</strong>{bill.demoPayment.recordedAt && ` · ${shortDate.format(new Date(bill.demoPayment.recordedAt))}`}</p>
               ) : confirmation?.id === bill.id ? (
                 <div className="customer-bill-confirm">
                   <p>Record a demo payment of {currency.format(bill.amountPaise / 100)}?</p>
                   <button className="primary" onClick={recordDemoPayment} disabled={busy}>{busy ? "Recording…" : "Confirm demo payment"}</button>
                   <button className="secondary" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</button>
                 </div>
-              ) : statement.demoPaymentsEnabled ? (
+              ) : bill.amountPaise === 0 ? null : statement.demoPaymentsEnabled ? (
                 <button className="primary" onClick={() => setConfirmation(bill)} disabled={busy}>Try demo payment</button>
               ) : (
                 <p>Online payments are currently unavailable.</p>
@@ -92,6 +106,7 @@ export default function CustomerBilling({ user, onLogout, billing = defaultBilli
           ))}
         </section>
       )}
+      {user && <p>Questions about your readings or charges? Contact your MeterIQ Controller and include the meter ID and billing month.</p>}
     </main>
   );
 }
