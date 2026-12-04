@@ -53,12 +53,12 @@ function BillingDemo() {
   return (
     <div className="billing-demo">
       <nav className="billing-demo-nav" aria-label="Demo navigation">
-        <a href="/#meteriq">← Back to portfolio</a>
+        <a href={import.meta.env.BASE_URL}>← Back to MeterIQ</a>
         <button className="secondary" onClick={reset}>Reset demo bills</button>
       </nav>
       <CustomerBilling key={version} billing={demoBilling} />
       <footer className="billing-demo-footer">
-        <a href="https://github.com/aarushi2006/MeterIQ/tree/yashitarora/customer-billing">MeterIQ billing source</a>
+        <a href="https://github.com/aarushi2006/MeterIQ">MeterIQ billing source</a>
       </footer>
     </div>
   );

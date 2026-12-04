@@ -389,9 +389,9 @@ Use fictional statements and set `BILLING_DEMO_PAYMENTS=true` on a demo
 backend to show the in-app payment confirmation and receipt. The demo records
 a simulated payment and has no payment provider or card collection.
 
-### Public billing walkthrough
+### Billing walkthrough
 
-The [portfolio demo](https://yashitarora.github.io/meteriq-billing/) runs the
-same customer billing screen with sample bills and browser-local receipts.
-It requires no account or backend and does not make real payments. To build
-this variant, run `npm run build:billing-demo` from `code/frontend`.
+Open **Try customer billing with sample bills** from the MeterIQ sign-in
+screen. The walkthrough uses sample statements and saves simulated receipts
+in the browser. The regular frontend build includes it at
+`/billing-demo.html` without requiring an account or an API connection.

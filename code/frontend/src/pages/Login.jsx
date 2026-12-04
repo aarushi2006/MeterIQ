@@ -203,6 +203,10 @@ export default function Login({ onLogin }) {
               Accounts are provisioned by your MeterIQ Controller.
             </div>
 
+            <div className="auth-switch-line">
+              <a href={`${import.meta.env.BASE_URL}billing-demo.html`}>Try customer billing with sample bills</a>
+            </div>
+
             <p className="prototype-footnote">
               Your access level is determined by your assigned server-side
               role. Contact the Controller if you need an account or
