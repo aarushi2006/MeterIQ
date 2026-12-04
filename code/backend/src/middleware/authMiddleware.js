@@ -35,6 +35,10 @@ exports.protect = async (req, res, next) => {
       });
     }
 
+    if ((decoded.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
+      return res.status(401).json({ message: "Your password changed. Please sign in again." });
+    }
+
     if (user.isActive === false) {
       return res.status(403).json({
         message: "Your account has been deactivated. Contact the Controller.",
