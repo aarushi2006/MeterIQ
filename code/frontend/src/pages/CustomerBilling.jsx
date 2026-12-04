@@ -6,7 +6,12 @@ const shortDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZo
 const monthDate = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
-export default function CustomerBilling({ user, onLogout }) {
+const defaultBilling = {
+  statement: (signal) => apiClient("/billing/bills", { signal }),
+  pay: (id) => apiClient(`/billing/bills/${id}/demo-payment`, { method: "POST" }),
+};
+
+export default function CustomerBilling({ user, onLogout, billing = defaultBilling }) {
   const [statement, setStatement] = useState(null);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(null);
@@ -15,18 +20,18 @@ export default function CustomerBilling({ user, onLogout }) {
 
   useEffect(() => {
     const request = new AbortController();
-    apiClient("/billing/bills", { signal: request.signal })
+    billing.statement(request.signal)
       .then((data) => { if (!request.signal.aborted) setStatement(data); })
       .catch((failure) => { if (!request.signal.aborted) setError(failure.message); });
     return () => request.abort();
-  }, []);
+  }, [billing]);
 
   async function recordDemoPayment() {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const { bill } = await apiClient(`/billing/bills/${confirmation.id}/demo-payment`, { method: "POST" });
+      const { bill } = await billing.pay(confirmation.id);
       setStatement((current) => ({
         ...current,
         bills: current.bills.map((item) => item.id === bill.id ? bill : item),
@@ -46,9 +51,9 @@ export default function CustomerBilling({ user, onLogout }) {
         <div>
           <p className="customer-billing-brand">MeterIQ</p>
           <h1>My electricity bills</h1>
-          <p>Signed in as {user.fullName || user.email}</p>
+          <p>{user ? `Signed in as ${user.fullName || user.email}` : "Explore with sample household bills."}</p>
         </div>
-        <button className="secondary" onClick={onLogout}>Sign out</button>
+        {onLogout && <button className="secondary" onClick={onLogout}>Sign out</button>}
       </header>
 
       {statement?.demoPaymentsEnabled && (

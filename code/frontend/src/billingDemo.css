@@ -1,0 +1,24 @@
+.billing-demo {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 90% 0%, #e1ebff 0, transparent 55%),
+    #f5f8fc;
+}
+.billing-demo-nav, .billing-demo-footer {
+  width: min(68rem, calc(100% - 2rem));
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding-block: 1rem;
+}
+.billing-demo-nav { border-bottom: 1px solid var(--border-color); }
+.billing-demo a { color: #1d4ed8; text-decoration: underline; text-underline-offset: .2em; }
+.billing-demo .customer-billing-header h1 { font-size: clamp(2rem, 5vw, 3.1rem); }
+.billing-demo .customer-billing-brand { color: #1d4ed8; }
+.billing-demo .customer-billing-notice { background: #eef4ff; border-color: #c5d8ff; }
+.billing-demo .customer-bill { border-color: var(--border-color); }
+.billing-demo button { padding: .55rem .8rem; }
+.billing-demo :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }

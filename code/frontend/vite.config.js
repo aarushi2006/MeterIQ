@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 // Vercel (and other root hosts) serve at "/"; a sub-path deploy can override it.
 const base = process.env.VITE_BASE_PATH || "/";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   base,
   server: {
@@ -17,5 +17,6 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: mode === "billing-demo" ? { input: "billing-demo.html" } : {},
   },
-});
+}));
