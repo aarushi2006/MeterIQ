@@ -6,7 +6,17 @@ const CustomerBill = new mongoose.Schema({
   month: { type: String, required: true, match: /^20\d{2}-(0[1-9]|1[0-2])$/ },
   dueDate: { type: Date, required: true },
   usageKwh: { type: Number, required: true, min: 0 },
-  amountPaise: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  amountPaise: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+  breakdown: {
+    _id: false,
+    start: String,
+    end: String,
+    observations: Number,
+    ratePaise: Number,
+    energyPaise: Number,
+    fixedPaise: Number,
+    taxPaise: Number,
+  },
   demoPayment: {
     _id: false,
     reference: String,

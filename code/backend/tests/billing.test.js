@@ -7,6 +7,9 @@ const request = require("supertest");
 const app = require("../src/app");
 const User = require("../src/models/User");
 const Bill = require("../src/models/CustomerBill");
+const BillingMeter = require("../src/models/BillingMeter");
+const Meter = require("../src/models/Meter");
+const mlService = require("../src/services/mlService");
 
 describe("MeterIQ customer billing", function () {
   const jobs = {};
@@ -28,7 +31,7 @@ describe("MeterIQ customer billing", function () {
       throw new Error("Unsafe test configuration: production database detected.");
     }
     await mongoose.connect(uri);
-    await Bill.init();
+    await Promise.all([Bill.init(), BillingMeter.init(), Meter.init()]);
   });
 
   after(async function () {
@@ -39,6 +42,8 @@ describe("MeterIQ customer billing", function () {
 
   beforeEach(async function () {
     await Bill.deleteMany({});
+    await BillingMeter.deleteMany({});
+    await Meter.deleteMany({});
     await User.deleteMany({});
     process.env.BILLING_DEMO_PAYMENTS = "true";
     for (const [account, role] of [["admin", "admin"], ["customer", "customer"], ["neighbour", "customer"]]) {
@@ -96,4 +101,77 @@ describe("MeterIQ customer billing", function () {
     assert.equal((await pay(bill.id, "customer")).status, 403);
     assert.equal((await Bill.findById(bill.id).lean()).demoPayment, undefined);
   });
+  describe("usage-based statements", function () {
+    const meterId = "DATA-101";
+    const month = "2020-02";
+    const input = { meterId, month, dueDate: "2020-03-15", ratePaise: 725, fixedPaise: 8000, taxPaise: 1500 };
+    const assignment = (customer, actingAs = "admin", firstMonth = month) =>
+      withToken(request(app).post(`/api/billing/customers/${jobs[customer].id}/meters`), actingAs)
+        .send({ meterId, firstMonth });
+    const generate = (overrides = {}) =>
+      withToken(request(app).post("/api/billing/bills/from-meter"), "admin")
+        .send({ ...input, customerId: jobs.customer.id, ...overrides });
+
+    let points;
+    let originalFetch;
+    beforeEach(async function () {
+      await Meter.create({ meter_id: meterId });
+      points = Array.from({ length: 29 }, (_, index) => ({
+        timestamp: `2020-02-${String(index + 1).padStart(2, "0")}T00:00:00`,
+        interval_count: 480,
+        consumption: 4.125,
+      }));
+      originalFetch = mlService.fetchFromML;
+      mlService.fetchFromML = async (endpoint, query) => {
+        assert.equal(endpoint, `/meters/${meterId}/consumption`);
+        assert.deepEqual(query, { start: "2020-02-01", end: "2020-02-29", resolution: "daily" });
+        return { points };
+      };
+    });
+
+    afterEach(function () {
+      mlService.fetchFromML = originalFetch;
+    });
+
+    it("restricts meter assignment and prevents billing the wrong account or earlier months", async function () {
+      assert.equal((await assignment("customer", "customer")).status, 403);
+      assert.equal((await assignment("customer", "admin", "2020-03")).status, 201);
+      assert.equal((await assignment("neighbour")).status, 409);
+      assert.equal((await generate()).status, 422);
+      assert.equal((await generate({ customerId: jobs.neighbour.id })).status, 422);
+      assert.equal((await issue({ ...sample, meterId, customerId: jobs.neighbour.id })).status, 422);
+    });
+
+    it("previews and issues an itemized statement from a complete leap month exactly once", async function () {
+      assert.equal((await assignment("customer")).status, 201);
+      const preview = await generate();
+      assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      assert.equal(preview.body.statement.usageKwh, 119.625);
+      assert.equal(preview.body.statement.amountPaise, 96228);
+      assert.equal(await Bill.countDocuments({ meterId }), 0);
+      const issued = await generate({ approvedPreview: preview.body.preview });
+      assert.equal(issued.status, 201, JSON.stringify(issued.body));
+      assert.equal(issued.body.bill.breakdown.observations, 13920);
+      assert.equal(issued.body.bill.breakdown.energyPaise, 86728);
+      assert.equal((await generate({ approvedPreview: preview.body.preview })).status, 409);
+      const route = "/api/billing/bills";
+      const owner = await withToken(request(app).get(route), "customer");
+      assert.deepEqual(owner.body.bills.find((bill) => bill.meterId === meterId), issued.body.bill);
+      assert.deepEqual((await withToken(request(app).get(route), "neighbour")).body.bills, []);
+    });
+
+    it("blocks partial months and requires another review if readings change", async function () {
+      await assignment("customer");
+      points[0].interval_count -= 1;
+      const incomplete = await generate();
+      assert.equal(incomplete.status, 422);
+      assert.match(incomplete.body.message, /28 of 29 days/);
+      points[0].interval_count = 480;
+      const { body } = await generate();
+      points[0].consumption += 1;
+      assert.equal((await generate({ approvedPreview: body.preview })).status, 409);
+      assert.equal(await Bill.countDocuments({ meterId }), 0);
+    });
+  });
+
 });
