@@ -1,17 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import BillBreakdown from "../components/BillBreakdown";
 import { apiClient, downloadFile } from "../services/api";
+import { billAmount, billDate, billMonth, billStatus, billUsage } from "../services/billFormatting";
 
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
-const shortDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
-const monthDate = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
-const units = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
-
-function billStatus(bill) {
-  if (bill.demoPayment) return "Paid (demo)";
-  if (bill.amountPaise === 0) return "No amount due";
-  return bill.dueDate < new Date().toISOString().slice(0, 10) ? "Overdue" : "Unpaid";
-}
+const BillHistory = lazy(() => import("../components/BillHistory"));
 
 const defaultBilling = {
   statement: (signal) => apiClient("/billing/bills", { signal }),
@@ -114,17 +106,22 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
       {notice && <p className="customer-billing-notice" role="status">{notice}</p>}
       {!statement && !error && <p role="status">Loading your bills…</p>}
       {statement?.bills.length === 0 && <p>No bills have been issued to your account yet.</p>}
+      {user && statement?.bills.length > 0 && (
+        <Suspense fallback={<p role="status">Loading bill history…</p>}>
+          <BillHistory bills={statement.bills} />
+        </Suspense>
+      )}
       {statement && statement.bills.length > 0 && (
         <section className="customer-billing-list" aria-label="Recent monthly bills">
           {statement.bills.map((bill) => (
-            <article className="card customer-bill" key={bill.id}>
-              <h2>{monthDate.format(new Date(`${bill.month}-01`))}</h2>
-              <p className="customer-bill-total">{currency.format(bill.amountPaise / 100)}</p>
+            <article id={`bill-${bill.id}`} tabIndex={-1} className="card customer-bill" key={bill.id}>
+              <h2>{billMonth(bill.month)}</h2>
+              <p className="customer-bill-total">{billAmount(bill.amountPaise)}</p>
               <dl>
                 <div><dt>Meter</dt><dd>{bill.meterId}</dd></div>
-                <div><dt>Usage</dt><dd>{units.format(bill.usageKwh)} kWh</dd></div>
-                <div><dt>Due date</dt><dd>{shortDate.format(new Date(bill.dueDate))}</dd></div>
-                {bill.issuedAt && <div><dt>Issued</dt><dd>{shortDate.format(new Date(bill.issuedAt))}</dd></div>}
+                <div><dt>Usage</dt><dd>{billUsage(bill.usageKwh)}</dd></div>
+                <div><dt>Due date</dt><dd>{billDate(bill.dueDate)}</dd></div>
+                {bill.issuedAt && <div><dt>Issued</dt><dd>{billDate(bill.issuedAt)}</dd></div>}
                 <div><dt>Status</dt><dd>{billStatus(bill)}</dd></div>
               </dl>
               {bill.breakdown && (
@@ -134,10 +131,10 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
                 </details>
               )}
               {bill.demoPayment ? (
-                <p className="customer-bill-receipt">Demo receipt <strong>{bill.demoPayment.reference}</strong>{bill.demoPayment.recordedAt && ` · ${shortDate.format(new Date(bill.demoPayment.recordedAt))}`}</p>
+                <p className="customer-bill-receipt">Demo receipt <strong>{bill.demoPayment.reference}</strong>{bill.demoPayment.recordedAt && ` · ${billDate(bill.demoPayment.recordedAt)}`}</p>
               ) : confirmation?.id === bill.id ? (
                 <div className="customer-bill-confirm">
-                  <p>Record a demo payment of {currency.format(bill.amountPaise / 100)}?</p>
+                  <p>Record a demo payment of {billAmount(bill.amountPaise)}?</p>
                   <button className="primary" onClick={recordDemoPayment} disabled={busy}>{busy ? "Recording…" : "Confirm demo payment"}</button>
                   <button className="secondary" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</button>
                 </div>

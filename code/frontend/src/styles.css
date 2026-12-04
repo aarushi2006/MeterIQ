@@ -3677,6 +3677,21 @@ button.secondary:hover {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 1rem;
 }
+.bill-overview {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.bill-history-panel { padding: 1rem; min-width: 0; }
+.bill-history-panel h2 { margin: 0 0 .4rem; font-size: 1.125rem; }
+.bill-history-panel p { margin: 0 0 .8rem; color: var(--text-secondary); }
+.bill-history-panel .table-wrap { overflow-x: auto; }
+.bill-usage-chart { height: 15rem; }
+.bill-history-table { width: 100%; }
+.bill-history-table th, .bill-history-table td { white-space: nowrap; }
+.bill-history-table a { color: inherit; text-underline-offset: .2em; }
+.customer-bill { scroll-margin-block-start: 1rem; }
+.customer-bill:target { outline: 2px solid #629aff; outline-offset: 2px; }
 .customer-bill h2 { margin: 0; font-size: 1.125rem; }
 .customer-bill-total { margin: .25rem 0 .8rem; font-size: 1.6rem; font-weight: 700; }
 .customer-bill dl > div { display: flex; gap: 1rem; justify-content: space-between; padding-block: .3rem; }
