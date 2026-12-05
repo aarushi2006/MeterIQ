@@ -11,8 +11,9 @@ runs against the real Phase A feature cache and uses the already-computed
 Method:
 - one chronological holdout per meter (the final ``test_days`` of that
   meter's history),
-- a pooled HistGradientBoostingRegressor trained on all meters' earlier
-  rows, using only features that are available at prediction time,
+- a pooled HistGradientBoostingRegressor trained before the earliest
+  holdout boundary across all meters,
+- rolling one-step predictions using readings observed before each target,
 - the same-hour-last-week baseline from the existing ``lag_1w`` feature,
 - MAE/MAPE reported per meter for both model and baseline.
 
@@ -41,8 +42,8 @@ from ml.forecasting.evaluation import (
 )
 
 # Features produced by Phase A.5 that are known before the target timestamp.
-# `consumption` itself is deliberately excluded, as are identifiers and
-# free-text fields.
+# Changes and deviations calculated from the current reading are useful for
+# anomaly scoring, but that reading is the target of this forecast.
 FORECAST_FEATURES = [
     "lag_1_interval",
     "lag_1h",
@@ -53,11 +54,6 @@ FORECAST_FEATURES = [
     "rolling_std_1h",
     "rolling_mean_1d",
     "rolling_std_1d",
-    "abs_change_prev",
-    "pct_change_prev",
-    "deviation_from_rolling_mean",
-    "deviation_z",
-    "deviation_from_same_hour_last_week",
     "hour",
     "day_of_week",
     "day",
@@ -73,7 +69,6 @@ READ_COLUMNS = [
     "timestamp",
     "consumption",
     "region",
-    "lag_1w",
 ] + FORECAST_FEATURES
 
 
@@ -140,13 +135,13 @@ def run_forecasting_pipeline(
     frame = frame.dropna(subset=["timestamp", "consumption", "meter_id"])
     frame = frame.sort_values(["meter_id", "timestamp"]).reset_index(drop=True)
 
-    # Per-meter chronological holdout: the final `test_days` of each meter's
-    # own history. Using a single global cut-off would leave meters with
-    # shorter coverage with little or no test data.
+    # Keep each meter's recent holdout, but use a shared training cutoff so
+    # the pooled model cannot train on one meter's future relative to another.
     max_timestamp = frame.groupby("meter_id")["timestamp"].transform("max")
-    test_mask = frame["timestamp"] > (max_timestamp - pd.Timedelta(days=test_days))
-    test = frame.loc[test_mask].copy()
-    train = frame.loc[~test_mask].copy()
+    holdout_cutoff = max_timestamp - pd.Timedelta(days=test_days)
+    training_cutoff = holdout_cutoff.min()
+    test = frame.loc[frame["timestamp"] > holdout_cutoff].copy()
+    train = frame.loc[frame["timestamp"] <= training_cutoff].copy()
     del frame
 
     if test.empty:
@@ -211,7 +206,8 @@ def run_forecasting_pipeline(
 
     report = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "model_name": "HistGradientBoostingRegressor (per-meter chronological holdout)",
+        "model_name": "HistGradientBoostingRegressor (one-step historical backtest)",
+        "training_cutoff": training_cutoff.isoformat(),
         "sampling_interval": f"{60 // config.intervals_per_hour} minutes",
         "test_days": test_days,
         "features_path": features_path,

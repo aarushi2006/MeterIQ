@@ -271,12 +271,14 @@ anomaly ≈ 120 s, forecasting ≈ 49 s, with peak memory well under the machine
 RAM. `POST /pipeline/run` on the ML service runs phase A and the anomaly
 pipeline in the background.
 
-The forecasting pipeline reads the Phase A **feature cache** and uses its
-precomputed 3-minute lag/rolling features, a pooled
-`HistGradientBoostingRegressor` trained on each meter's history before a
-30-day chronological holdout, and `lag_1w` as the same-hour-last-week baseline.
-The report records the feature list, training/test row counts, and per-meter
-MAE/MAPE for both the model and the baseline.
+The historical forecasting pipeline reads the Phase A **feature cache** and
+uses 3-minute lag and rolling features that are available before each target.
+The pooled `HistGradientBoostingRegressor` trains before the first meter's
+holdout starts. Each meter keeps its own final 30-day holdout, with earlier
+observed readings available for each one-step prediction. The seasonal baseline
+uses `lag_1w`. The report records the shared training cutoff, feature list,
+row counts, and per-meter MAE/MAPE. These scores describe the historical
+one-step backtest. The seven-day forward forecast uses a separate model.
 
 ## Delivery package
 
@@ -295,8 +297,8 @@ predate the seven-day forecast and dashboard recovery updates.
   frontend files with conflict markers (the app did not build). The merge was
   resolved in favour of the integrated implementation, the duplicated
   un-routed `RiskMapPage` was dropped, and the merge was committed.
-- ML test suite: `python -m pytest -q` → **76 passed** (synthetic data, no
-  CSVs required).
+- ML test suite: `python -m pytest -q` from `code/ml-service` (synthetic
+  data, no CSVs required).
 - ML pipelines executed end-to-end on the real dataset: Phase A feature build
   (19,648,865 rows), anomaly detection (all 84 meters, observation artifact
   written), and load forecasting (878,187 holdout predictions for 84 meters).
@@ -317,9 +319,8 @@ predate the seven-day forecast and dashboard recovery updates.
 - Unavailable-state fallbacks were verified earlier in development by removing
   artifacts; both now report `available: true` with real records.
 
-There is no ESLint configuration in the frontend and no automated Express test
-suite in this delivery; the API checks above were run manually against the live
-stack.
+The MeterIQ CI workflow runs the ML suite, Express tests against an isolated
+MongoDB service, and a frontend production build.
 
 ## Known limitations
 
