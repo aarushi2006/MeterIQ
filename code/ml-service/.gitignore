@@ -6,7 +6,7 @@ logs/
 
 # Model artifacts (Phase B+)
 models/
-evaluation/
+/evaluation/
 
 # Python
 __pycache__/
