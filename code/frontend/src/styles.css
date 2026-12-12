@@ -878,7 +878,7 @@ textarea:focus {
   border-radius: 20px;
   box-shadow: 0 28px 78px rgba(15,23,42,0.18), 0 10px 28px rgba(37,99,235,0.12);
   transform: translateZ(0);
-  animation: loginArrival 760ms cubic-bezier(.16, 1, .3, 1) both;
+  animation: loginArrival 240ms cubic-bezier(.16, 1, .3, 1) both;
 }
 
 .login-dual-container::after {
@@ -3428,6 +3428,7 @@ button.secondary:hover {
 
   .login-form-panel {
     padding: 27px 22px;
+    grid-row: 1;
   }
 
   .form-brand-header h1 {
@@ -3741,3 +3742,17 @@ button.secondary:hover {
   cursor: pointer;
   margin-block: 0.75rem;
 }
+
+.preview-entry {
+  display: block;
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid #93c5ed;
+  border-radius: 9px;
+  background: #edf7ff;
+  color: #08477b;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.preview-entry:focus-visible { outline: 3px solid #1963b9; outline-offset: 3px; }

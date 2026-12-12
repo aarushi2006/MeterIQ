@@ -12,7 +12,7 @@ export default function Login({ onLogin, switchingAccount = false }) {
   const [showHelp, setShowHelp] = useState(false);
 
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const logoUrl = `${baseUrl.replace(/\/$/, "")}/meteriq-logo.png`;
+  const logoUrl = `${baseUrl.replace(/\/$/, "")}/meteriq-logo.svg`;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -115,6 +115,10 @@ export default function Login({ onLogin, switchingAccount = false }) {
                   : "Sign in to view your electricity bills or open your staff dashboard."}
               </p>
             </div>
+
+            <a className="preview-entry" href={`${baseUrl}ml-preview.html`}>
+              Explore ML analytics · No login required →
+            </a>
 
             {error && (
               <div className="login-error-pill" role="alert">

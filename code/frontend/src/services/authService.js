@@ -36,22 +36,24 @@ export const authService = {
     return response.user;
   },
 
-  async validateSession() {
+  async validateSession(signal) {
     const session = getSession();
 
     if (!session?.token) return null;
 
     try {
-      const response = await apiClient("/auth/me");
+      const response = await apiClient("/auth/me", { signal });
+      if (signal?.aborted || this.getToken() !== session.token || !response?.user) return null;
       return updateSessionUser(response.user)?.user || null;
     } catch (error) {
+      if (signal?.aborted || this.getToken() !== session.token) return null;
       if (error.status === 401 || error.status === 403) {
         clearSession();
         return null;
       }
 
-      // Keep the session during temporary network failures.
-      return session.user;
+      // Keep storage for a retry, but never render an unverified account.
+      throw error;
     }
   },
 

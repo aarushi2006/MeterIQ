@@ -1,0 +1,45 @@
+* {box-sizing:border-box}
+body {margin:0;background:#f1f5fa;color:#102b47;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header {background:#0b1e34;color:white}
+main,nav {width:min(900px,92%);margin:auto}
+nav,.controls,.legend {display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+nav {height:66px;justify-content:space-between}
+nav b {font-size:22px}
+nav span {color:#70f2dc}
+a {color:#1455a2;font-weight:650}
+nav a {color:#a2f4ed}
+main {padding:38px 0 60px}
+h1,h2 {margin:6px 0;letter-spacing:-.045em;line-height:1.15}
+h1 {font-size:clamp(32px,5vw,48px)}
+p {margin:10px 0;color:#425771;max-width:76ch}
+.kicker {font-weight:750;font-size:13px;color:#00665c;text-transform:uppercase;letter-spacing:.11em}
+section {background:white;margin:24px 0;border:1px solid #d9e3ef;border-radius:18px;padding:clamp(15px,4vw,32px);box-shadow:0 8px 22px #12345108}
+label {flex:1 1 190px;color:#344d65;font-size:14px;font-weight:650}
+select {display:block;width:100%;font:inherit;border:1px solid #91a6ba;color:#15324e;background:white;padding:11px;margin-top:5px;border-radius:8px}
+#metrics {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:24px 0;color:#40536b;font-size:14px}
+#metrics div {display:flex;flex-direction:column;justify-content:space-between;background:#eef6fc;padding:14px;border-radius:10px}
+#metrics b {display:block;color:#122e4c;font-size:clamp(20px,3vw,30px)}
+small {font-size:14px}
+.legend strong {margin-right:auto}
+.legend span {font-size:14px;font-weight:650;color:#195bb1}
+.legend span:last-child {color:#a44006}
+svg {width:100%;display:block;margin-top:12px}
+polyline {fill:none;stroke-width:3;stroke-linejoin:round}
+text {fill:#415471;font-size:15px}
+.note,details {font-size:14px}
+summary {cursor:pointer;font-weight:650;color:#154d8e;padding:10px 0}
+:focus-visible {outline:3px solid #138a88;outline-offset:4px}
+table {width:100%;border-collapse:collapse;margin:16px 0}
+th,td {padding:10px;text-align:right;border-bottom:1px solid #d9e3ef}
+th:first-child {text-align:left}
+.selected {background:#e1f8f3;color:#035b53}
+@media(max-width:580px){
+  #metrics {font-size:12px;gap:4px}
+  #metrics div {padding:8px}
+  #metrics small {display:block;font-size:12px}
+  .legend {gap:10px}
+  .legend strong {width:100%}
+  text {font-size:22px}
+  th,td {font-size:13px;padding:7px 3px}
+  .controls {gap:10px}
+}

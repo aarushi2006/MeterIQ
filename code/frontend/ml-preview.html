@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forecast lab · MeterIQ</title>
+  <link rel="stylesheet" href="./src/preview.css">
+</head>
+<body>
+  <header><nav><b><span>ϟ</span> MeterIQ</b><a href="./">Sign in →</a></nav></header>
+  <main>
+    <div class="kicker">Forecast lab &nbsp; / &nbsp; Synthetic data</div>
+    <h1>How close is the forecast?</h1>
+    <p>Compare four ways to predict one household’s next three minutes of electricity use. All readings are simulated.</p>
+    <section aria-label="Forecast explorer">
+      <div class="controls">
+        <label>Forecast method<select id="model"></select></label>
+        <label>Sample day<select id="day"></select></label>
+      </div>
+      <div id="metrics" aria-live="polite"></div>
+      <div class="legend"><strong>Hourly profile</strong><span>━━ Observed</span><span>┅┅ Forecast</span></div>
+      <div id="plot"></div>
+      <p class="note">Each point averages 20 three-minute intervals in watt-hours (Wh). Scores above use individual intervals for the selected day.</p>
+      <details><summary>View hourly values</summary>
+        <table><thead><tr><th>Hour</th><th>Observed (Wh)</th><th>Forecast (Wh)</th></tr></thead><tbody id="values"></tbody></table>
+      </details>
+    </section>
+    <section>
+      <h2>Full 14-day comparison</h2>
+      <p id="count"></p>
+      <table><thead><tr><th>Method</th><th>MAE<br>Wh</th><th>RMSE<br>Wh</th><th>MAPE<br>%</th></tr></thead><tbody id="ranking"></tbody></table>
+      <p class="note">Lower is better. MAE averages absolute errors. RMSE gives larger misses more weight. MAPE measures percentage error and skips zero readings.</p>
+      <details><summary>How the comparison works</summary>
+        <p>We train on four weeks and predict the following two weeks one interval at a time. Each prediction can use previous observations, including earlier readings from the test period.</p>
+        <p>The baselines repeat the last reading or the same interval a week earlier. Ridge regression and gradient boosting use past readings from three minutes, one hour, one day and one week ago, plus time of day and weekend status.</p>
+        <p>This example uses a seeded simulation. Results do not measure performance on customer data.</p>
+      </details>
+    </section>
+    <a href="./billing-demo.html">Explore sample billing →</a>
+    <noscript>Enable JavaScript to explore forecasts.</noscript>
+  </main>
+  <script type="module" src="./src/preview.js"></script>
+</body>
+</html>
