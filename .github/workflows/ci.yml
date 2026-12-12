@@ -75,3 +75,7 @@ jobs:
           cache-dependency-path: code/frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Install test browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Check public analytics and session restoration
+        run: npm test

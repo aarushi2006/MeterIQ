@@ -17,6 +17,6 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
-    rollupOptions: { input: { app: "index.html", billingDemo: "billing-demo.html" } },
+    rollupOptions: { input: { preview: "ml-preview.html", app: "index.html", billingDemo: "billing-demo.html" } },
   },
 });

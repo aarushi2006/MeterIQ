@@ -17,6 +17,8 @@ The frontend talks only to the Express API. Express proxies analytics requests t
 > shows an unavailable state when its artifact is genuinely absent. See
 > [Known limitations](#known-limitations).
 
+[Forecast lab](FORECAST_PREVIEW.md) · No-login sample, historical comparison and test instructions.
+
 ## Architecture
 
 | Layer | Technology | Default address |

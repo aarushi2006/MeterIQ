@@ -1,30 +1,31 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import { ToastProvider, useToast } from "./components/Toast";
-import Dashboard from "./pages/Dashboard";
-import MetersPage from "./pages/MetersPage";
-import MeterAnalysis from "./pages/MeterAnalysis";
-import ConsumptionAnalytics from "./pages/ConsumptionAnalytics";
-import AnomalyDetection from "./pages/AnomalyDetection";
-import ForecastingPage from "./pages/ForecastingPage";
-import InvestigationsPage from "./pages/InvestigationsPage";
-import Reports from "./pages/Reports";
-import DataQualityPage from "./pages/DataQualityPage";
-import MeterHealth from "./pages/MeterHealth";
-import Settings from "./pages/Settings";
 import Login from "./pages/Login";
-import About from "./pages/About";
-import UserManagement from "./pages/UserManagement";
-import CustomerBilling from "./pages/CustomerBilling";
 import { authService } from "./services/authService";
 import { getPreferences } from "./services/preferences";
 import "./styles.css";
 
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const MetersPage = lazy(() => import("./pages/MetersPage"));
+const MeterAnalysis = lazy(() => import("./pages/MeterAnalysis"));
+const ConsumptionAnalytics = lazy(() => import("./pages/ConsumptionAnalytics"));
+const AnomalyDetection = lazy(() => import("./pages/AnomalyDetection"));
+const ForecastingPage = lazy(() => import("./pages/ForecastingPage"));
+const InvestigationsPage = lazy(() => import("./pages/InvestigationsPage"));
+const Reports = lazy(() => import("./pages/Reports"));
+const DataQualityPage = lazy(() => import("./pages/DataQualityPage"));
+const MeterHealth = lazy(() => import("./pages/MeterHealth"));
+const Settings = lazy(() => import("./pages/Settings"));
+const About = lazy(() => import("./pages/About"));
+const UserManagement = lazy(() => import("./pages/UserManagement"));
+const CustomerBilling = lazy(() => import("./pages/CustomerBilling"));
+
 function AppShell() {
   const [currentUser, setCurrentUser] = useState(null);
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(() => Boolean(authService.getToken()));
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [page, setPage] = useState("dashboard");
   const [selectedMeterId, setSelectedMeterId] = useState(null);
@@ -47,34 +48,33 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
+    if (!authService.getToken()) return;
+    const controller = new AbortController();
     let active = true;
 
-    async function restore() {
-      try {
-        const user = await authService.validateSession();
+    // Never put a cold API on the critical path to public examples.
+    const deadline = window.setTimeout(() => {
+      active = false;
+      controller.abort();
+      setBooting(false);
+      addToast("Session check timed out. Sign in or reload to retry.", "warning");
+    }, 2000);
 
-        if (!active) return;
-
-        setCurrentUser(user);
-      } catch (error) {
-        console.error("Session restoration failed:", error);
-
-        if (active) {
-          setCurrentUser(null);
-        }
-      } finally {
-        if (active) {
-          setBooting(false);
-        }
-      }
-    }
-
-    restore();
+    authService.validateSession(controller.signal).then(user => {
+      if (active) setCurrentUser(user);
+    }).catch(() => {
+      if (active) addToast("Unable to verify your session. Please sign in.", "warning");
+    }).finally(() => {
+      window.clearTimeout(deadline);
+      if (active) setBooting(false);
+    });
 
     return () => {
       active = false;
+      window.clearTimeout(deadline);
+      controller.abort();
     };
-  }, []);
+  }, [addToast]);
 
   useEffect(() => {
     function handleUnauthorized() {
@@ -242,6 +242,7 @@ function AppShell() {
         <p className="loading-text">
           Restoring your MeterIQ session…
         </p>
+        <a className="preview-entry" href={`${import.meta.env.BASE_URL}ml-preview.html`}>Explore ML analytics without signing in →</a>
       </div>
     );
   }
@@ -303,7 +304,9 @@ function AppShell() {
 export default function App() {
   return (
     <ToastProvider>
-      <AppShell />
+      <Suspense fallback={<div className="loading-screen full-screen" role="status">Loading workspace…</div>}>
+        <AppShell />
+      </Suspense>
     </ToastProvider>
   );
 }

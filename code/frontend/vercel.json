@@ -4,19 +4,21 @@
   "framework": "vite",
   "git": {
     "deploymentEnabled": {
-      "fix/forecast-leakage-ci": false
+      "fix/forecast-leakage-ci": false,
+      "feature/forecast-preview": false
     }
   },
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm ci",
   "rewrites": [
+    { "source": "/ml-preview", "destination": "/ml-preview.html" },
     {
       "source": "/billing-demo",
       "destination": "/billing-demo.html"
     },
     {
-      "source": "/((?!billing-demo[.]html$).*)",
+      "source": "/((?!billing-demo[.]html$)(?!ml-preview[.]html$).*)",
       "destination": "/index.html"
     }
   ]
