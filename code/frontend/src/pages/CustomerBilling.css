@@ -46,7 +46,9 @@
 }
 .balance-panel,.bill-history-panel.card {border-radius:16px;padding:24px;min-width:0;position:relative}
 .balance-panel {
-  background:#132c56;
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(115deg,#10244a 15%,#1c4275 72%,#4a77ae);
   color:white;
   display:flex;
   flex-direction:column;
@@ -55,9 +57,27 @@
 .bill-overview h2 {margin:0;font-size:19px;font-weight:600;letter-spacing:-.025em}
 .balance-panel strong {font-size:clamp(32px,3.5vw,48px);letter-spacing:-.04em;overflow-wrap:anywhere;margin-top:14px}
 .balance-panel p {color:#d1dff7;margin:6px 0 22px}
-.balance-line {margin-top:auto;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%;padding:18px 0;border-top:1px solid #456086}
-.balance-line span {color:#dae7ff}
-.customer-billing .balance-panel a {background:white;padding:13px 18px;border-radius:9px;color:#133374;text-decoration:none;font-weight:650}
+.balance-panel .mi-scene {
+  position:absolute;
+  z-index:-2;
+  height:62%;
+  width:168%;
+  left:-12%;
+  bottom:0;
+  pointer-events:none;
+}
+.balance-panel::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(95deg,#102649 8%,#102649e6 39%,#10264900 75%);
+}
+.balance-line {margin-top:auto;display:grid;gap:5px;padding:10px 0 16px}
+.balance-line span {font-size:15px;font-weight:600}
+.balance-line small {font-size:13px;color:#dfebff}
+.customer-billing .balance-panel a {background:#fff;padding:13px 18px;border-radius:9px;color:#133374;text-decoration:none;font-weight:650}
+.balance-panel a:hover {background:#dfeaff}
 .balance-panel a span {margin-left:18px}
 .billing-tools {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .billing-options {display:flex;background:#edf1f8;border-radius:10px;padding:3px}
@@ -67,6 +87,7 @@
 .bill-history-panel p {margin:6px 0;color:var(--text-secondary);line-height:1.5}
 .bill-history-panel p b {color:#162b50}
 .usage-change {display:inline-block;margin-left:12px;font-size:13px}
+.bill-usage-chart .recharts-label-list text {paint-order:stroke;stroke:#fff;stroke-width:3px}
 .bill-usage-chart {height:176px;margin-top:12px}
 .bill-history-panel:last-child {grid-column:1/-1}
 .bill-history-panel .table-wrap {overflow-x:auto;margin-top:14px}
@@ -74,15 +95,39 @@
 .bill-history-table :is(th,td) {white-space:nowrap;text-align:left;padding:14px 10px;border-bottom:1px solid #e6eaf2}
 .bill-history-table thead th {background:#f5f7fc;color:#465674;text-transform:none;letter-spacing:0}
 .bill-history-table tbody th {background:transparent;text-transform:none;letter-spacing:0;font-size:14px}
-.bill-history-table a {color:#1746b7;text-underline-offset:4px}
+.bill-history-table a {color:#1746b7;text-decoration:none}
+.bill-history-table a:hover {text-decoration:underline;text-underline-offset:4px}
+.bill-history-table tbody tr:hover > * {background:#f5f8fe}
+.bill-history-table tbody tr:last-child > * {border-bottom:none}
+.bill-history-table tbody tr:focus-within {background:#f0f6ff}
 .bill-state {display:inline-block;background:#fff0de;color:#843a0a;border-radius:20px;padding:5px 10px;font-size:13px;font-weight:600}
 .bill-state.settled {background:#d8f7ed;color:#006049}
-.bill-history-table .customer-billing-account-actions {display:inline-flex;margin-left:10px}
-.bill-history-table button.secondary {color:#1746b7;background:none;border:none;text-decoration:underline;padding:0;min-height:32px}
+.bill-history-table .customer-billing-account-actions {gap:8px}
+.bill-history-table button.secondary {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  border:1px solid #d9e2ef;
+  border-radius:8px;
+  background:white;
+  color:#1746a5;
+  padding:5px 9px;
+  min-height:34px;
+  font-size:13px;
+}
+.bill-history-table button.secondary:hover {background:#eef4ff;border-color:#7d9cd3}
+.bill-history-table .bill-documents {white-space:normal;max-width:260px}
+.bill-history-table .bill-documents p {font-size:13px}
+@media(min-width:951px) {
+  .bill-history-table tbody :is(th,td) {padding-block:10px}
+  .bill-history-table :is(td,th):nth-child(3),
+  .bill-history-table :is(td,th):nth-child(4) {text-align:right}
+  .bill-history-table :is(td,th):nth-child(5) {padding-left:28px}
+}
 .customer-bill dt {color:#52617a}
 .customer-bill .customer-billing-account-actions {margin-top:12px}
 .customer-billing .customer-bill button.secondary {color:#1746b7;border-color:#99afd9}
-@media(max-width:850px){
+@media(max-width:950px){
   .bill-overview {grid-template-columns:minmax(0,1fr)}
   .portal-body {width:93%;padding:18px 0}
   .portal-bar {padding:14px 3.5%}
@@ -96,14 +141,17 @@
   .bill-history-table tbody td:nth-child(3) {text-align:right}
   .bill-history-table tbody td:nth-child(2)::before {content:"Meter "}
   .bill-history-table tbody td:nth-child(5)::before {content:"Due "}
-  .bill-history-table tbody td:last-child {text-align:right}
-  .bill-history-table .customer-billing-account-actions {display:flex;justify-content:flex-end;margin:0}
+  .bill-history-table tbody td:nth-child(6) {text-align:right}
+  .bill-history-table tbody td.bill-documents {grid-column:1/-1;max-width:none;margin-top:4px}
+  .bill-history-table .customer-billing-account-actions {display:flex;justify-content:flex-start;margin:0}
 }
 .customer-bill:not(:target) { display:none }
 .customer-bill:target {scroll-margin-block-start:1rem;max-width:620px;margin:0 auto 20px;outline:2px solid #174bcc}
 .bill-return {display:inline-block;margin-bottom:18px;color:#1746b7}
 @media(max-width:620px){
   .usage-change {display:block;margin-left:0}
+  .balance-panel .mi-scene {left:-7%;height:56%}
+  .billing-tools h2 {font-size:17px}
   .billing-options button {min-height:40px;padding:6px 10px}
   .bill-history-table button.secondary {min-height:40px}
 }

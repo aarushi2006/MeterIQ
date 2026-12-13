@@ -110,6 +110,15 @@ test("five customer bills match the chart and February receipt", async ({page}) 
   await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(5);
   await expect(page.locator(".bill-usage-chart .recharts-bar-rectangle path")).toHaveCount(5);
   await expect(page.locator(".balance-panel strong")).toHaveText("₹400.00");
+  await expect(page.locator(".bill-usage-chart .recharts-label-list text")).toHaveText(["246","250","245","236","248"]);
+  await expect(page.getByRole("button",{name:"Bill PDF", exact:true})).toHaveCount(5);
+  await expect(page.getByRole("button",{name:"Receipt PDF", exact:true})).toHaveCount(1);
+  await page.route("**/billing/bills/2020-04/bill.pdf", route => route.fulfill({
+    contentType:"application/pdf", body:"%PDF-1.4 sample bill"
+  }));
+  const billDownload = page.waitForEvent("download", {timeout:5000});
+  await page.getByRole("row",{name:/April 2020/}).getByRole("button",{name:"Bill PDF"}).click();
+  expect(await (await billDownload).failure()).toBeNull();
   await expect(page.locator(".customer-bill:visible")).toHaveCount(0);
   await page.getByRole("button", {name:"Cost (₹)"}).click();
   await expect(page.getByRole("heading", {name:"Monthly charges"})).toBeVisible();
