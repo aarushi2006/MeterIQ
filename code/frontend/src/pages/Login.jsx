@@ -43,14 +43,12 @@ export default function Login({ onLogin, switchingAccount = false }) {
   const forecast = baseUrl + "ml-preview.html";
   const demo = baseUrl + "billing-demo.html";
   return (
-    <div className="mi-home">
+    <div className={switchingAccount ? "mi-home mi-switch" : "mi-home"}>
       <div className="mi-sky">
 
         <header className="mi-line mi-width">
           <a href="#overview" className="mi-word" aria-label="MeterIQ home">
-            <svg aria-hidden="true" viewBox="0 0 36 36" width="35" height="35" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinejoin="round">
-              <path d="M3 29V9l9 10L22 5v22l5-7h6M3 29h7l6-9"/>
-            </svg>
+            <img src={baseUrl + "meter-mark.svg"} width="39" height="39" alt=""/>
             MeterIQ
           </a>
           <nav aria-label="Portal navigation">
@@ -73,7 +71,7 @@ export default function Login({ onLogin, switchingAccount = false }) {
           </section>
           <section className="mi-access" aria-labelledby="access-title">
             <h2 id="access-title">{switchingAccount ? "Sign in to another account" : "Welcome back"}</h2>
-            <p>Access your bills or utility workspace.</p>
+            <p>Customers and utility staff sign in here.</p>
             <form onSubmit={handleSubmit} noValidate>
               <label htmlFor="login-email">Email</label>
               <input type="email" id="login-email" autoComplete="username" placeholder="name@example.com" value={email} onChange={e=>setEmail(e.target.value)} required />
@@ -88,7 +86,7 @@ export default function Login({ onLogin, switchingAccount = false }) {
               </div>
               <label className="mi-check"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/>Keep me signed in on this device</label>
               {error && <p role="alert">{error}</p>}
-              <button className="mi-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign In to Portal"} <span aria-hidden="true">→</span></button>
+              <button className="mi-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in to portal"} <span aria-hidden="true">→</span></button>
             </form>
           </section>
         </div>

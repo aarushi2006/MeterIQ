@@ -3650,22 +3650,34 @@ button.secondary:hover {
 
 /* Customer billing */
 .customer-billing {
-  width: min(68rem, calc(100% - 2rem));
-  margin-inline: auto;
-  padding-block: clamp(1.5rem, 4vw, 3rem);
+  --text-secondary: #486070;
+  --primary: #006653;
+  --primary-dark: #004f41;
+  min-height: 100vh;
+  background: #f1f6f6;
+  color: #0a293a;
+  font-variant-numeric: tabular-nums;
 }
-.customer-billing-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+.portal-bar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px max(5%, (100% - 1120px)/2);
+  gap:12px; flex-wrap:wrap; background:#082839; color:white;
 }
+.portal-bar strong {display:flex;align-items:center;gap:10px;font-size:24px;letter-spacing:-1px}
+.portal-bar button.primary {background:#93f3d5;color:#082839}
+.portal-bar button.secondary {background:transparent;color:white;border:1px solid #74959f}
+.portal-bar button:hover {background:white;color:#082839}
+.portal-body {width:min(90%,1120px);margin:auto;padding:32px 0}
+.customer-billing-header {margin-bottom:22px;overflow-wrap:anywhere}
+.customer-billing .customer-billing-header h1 {font-size:clamp(28px,3vw,39px);letter-spacing:-.045em}
+.customer-billing-header p {color:#486070}
+.customer-billing :focus-visible {outline:3px solid #007961;outline-offset:3px}
+.portal-bar :focus-visible,.balance-panel a:focus-visible {outline-color:#ffcb77}
+.customer-billing button {min-height:42px}
 .customer-billing-account-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .customer-billing-header h1 { margin: .25rem 0; }
 .customer-billing-header p { margin: 0; }
-.customer-billing-brand { color: var(--muted); font-weight: 700; }
+.customer-billing-notice {background:#ddf3eb;color:#095747}
 .customer-billing-notice, .customer-billing-error {
   border: 1px solid var(--line);
   border-radius: .75rem;
@@ -3680,17 +3692,56 @@ button.secondary:hover {
 }
 .bill-overview {
   display: grid;
+  grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
-.bill-history-panel { padding: 1rem; min-width: 0; }
-.bill-history-panel h2 { margin: 0 0 .4rem; font-size: 1.125rem; }
-.bill-history-panel p { margin: 0 0 .8rem; color: var(--text-secondary); }
-.bill-history-panel .table-wrap { overflow-x: auto; }
-.bill-usage-chart { height: 15rem; }
-.bill-history-table { width: 100%; }
-.bill-history-table th, .bill-history-table td { white-space: nowrap; }
-.bill-history-table a { color: inherit; text-underline-offset: .2em; }
+.balance-panel,.bill-history-panel.card {border-radius:18px;padding:24px;min-width:0;position:relative}
+.balance-panel {
+  background:linear-gradient(130deg,#082839,#075856);
+  color:white;isolation:isolate;overflow:hidden;display:flex;
+  flex-direction:column;align-items:flex-start;
+}
+.balance-panel svg {position:absolute;bottom:0;left:0;width:100%;height:48%;overflow:visible;color:#6ff9ce;opacity:.45;z-index:-1}
+.bill-overview h2 {margin:0;font-size:19px;font-weight:600;letter-spacing:-.025em}
+.balance-panel strong {font-size:clamp(30px,3.5vw,48px);letter-spacing:-.05em;overflow-wrap:anywhere;margin-top:18px}
+.balance-panel p {color:#abefdc;margin:5px 0 38px}
+.customer-billing .balance-panel a {background:#a4f6dc;padding:14px 20px;border-radius:10px;color:#052e38;text-decoration:none;font-weight:650;margin-top:auto}
+.balance-panel a span {margin-left:20px}
+.bill-history-panel p {margin:7px 0;color:var(--text-secondary)}
+.usage-change {display:block;color:#006653;font-size:13px;font-weight:600}
+.bill-usage-chart {height:176px;margin-top:12px}
+.bill-history-panel:last-child {grid-column:1/-1}
+.bill-history-panel .table-wrap {overflow-x:auto;margin-top:14px}
+.bill-history-table {width:100%;font-size:14px}
+.bill-history-table :is(th,td) {white-space:nowrap;text-align:left;padding:14px 10px;border-bottom:1px solid #e3eced}
+.bill-history-table thead th {background:#eef5f5;color:#3b5965;text-transform:none;letter-spacing:0}
+.bill-history-table tbody th {background:transparent;text-transform:none;letter-spacing:0;font-size:14px}
+.bill-history-table a {color:#005d51;text-underline-offset:4px}
+.bill-state {display:inline-block;background:#fff0de;color:#843a0a;border-radius:20px;padding:5px 10px;font-size:13px;font-weight:600}
+.bill-state.settled {background:#d8f7ed;color:#006049}
+.bill-history-table .customer-billing-account-actions {display:inline-flex;margin-left:10px}
+.bill-history-table button.secondary {color:#005d51;background:none;border:none;text-decoration:underline;padding:0;min-height:32px}
+.customer-bill dt {color:#486070}
+.customer-bill .customer-billing-account-actions {margin-top:12px}
+.customer-billing .customer-bill button.secondary {color:#005c50;border-color:#79a9a5}
+@media(max-width:850px){
+  .bill-overview {grid-template-columns:minmax(0,1fr)}
+  .portal-body {width:93%;padding:18px 0}
+  .portal-bar {padding:14px 3.5%}
+  .portal-bar button {font-size:13px;padding:8px}
+  .balance-panel,.bill-history-panel.card {padding:17px}
+  .bill-history-table,.bill-history-table tbody {display:block}
+  .bill-history-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .bill-history-table tbody tr {display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 0;gap:5px;border-top:1px solid #dce7e7}
+  .bill-history-table tbody :is(td,th) {padding:0;border:0;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  .bill-history-table tbody td:nth-child(4) {grid-area:1/2;text-align:right;font-weight:bold;font-size:15px}
+  .bill-history-table tbody td:nth-child(3) {text-align:right}
+  .bill-history-table tbody td:nth-child(2)::before {content:"Meter "}
+  .bill-history-table tbody td:nth-child(5)::before {content:"Due "}
+  .bill-history-table tbody td:last-child {text-align:right}
+  .bill-history-table .customer-billing-account-actions {display:flex;justify-content:flex-end;margin:0}
+}
 .customer-bill { scroll-margin-block-start: 1rem; }
 .customer-bill:target { outline: 2px solid #629aff; outline-offset: 2px; }
 .customer-bill h2 { margin: 0; font-size: 1.125rem; }

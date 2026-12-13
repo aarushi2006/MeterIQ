@@ -93,3 +93,30 @@ test("landing page supports keyboard navigation, billing preview and account hel
   await page.getByRole("link",{name:"Try customer billing",exact:true}).click();
   await expect(page.getByRole("heading",{name:"My electricity bills"})).toBeVisible();
 });
+
+test("five customer bills match the chart and February receipt", async ({page}) => {
+  const bills = ["2020-04","2020-03","2020-02","2020-01","2019-12"].map((month,i) => ({
+    month, id:month, meterId:"Sample", usageKwh:[248,236,245,250,246][i],
+    amountPaise:10000, dueDate:month+"-28",
+    demoPayment:i===2 ? {reference:"SAMPLE-PAID"} : null
+  }));
+  await savedSession(page);
+  await page.route("**/auth/me", route => route.fulfill({json:{user:{id:"fixture",role:"customer",fullName:"Sample"}}}));
+  await page.route("**/billing/bills", route => route.fulfill({json:{bills}}));
+  await page.goto("/");
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(5);
+  await expect(page.locator(".bill-usage-chart .recharts-bar-rectangle path")).toHaveCount(5);
+  await expect(page.locator(".balance-panel strong")).toHaveText("₹400.00");
+  const feb = page.getByRole("row",{name:/February 2020/});
+  await expect(feb).toContainText("Paid (demo)");
+  await expect(feb.getByRole("button",{name:/Receipt PDF/})).toBeVisible();
+  await page.route("**/billing/bills/2020-02/receipt.pdf", route => route.fulfill({
+    contentType:"application/pdf", body:"%PDF-1.4 sample receipt"
+  }));
+  const download = page.waitForEvent("download", {timeout:5000});
+  await feb.getByRole("button",{name:/Receipt PDF/}).click();
+  expect(await (await download).failure()).toBeNull();
+  await feb.getByRole("link").press("Enter");
+  await expect(page.locator("#bill-2020-02")).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
