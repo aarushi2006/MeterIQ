@@ -10,7 +10,7 @@ const defaultBilling = {
   pay: (id) => apiClient(`/billing/bills/${id}/demo-payment`, { method: "POST" }),
 };
 
-function BillDownloads({ bill }) {
+function BillDownloads({ bill, receiptOnly = false }) {
   const request = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
@@ -34,12 +34,12 @@ function BillDownloads({ bill }) {
   return (
     <>
       <div className="customer-billing-account-actions">
-        <button type="button" className="secondary" disabled={downloading} onClick={() => download("bill")}>
+        {!receiptOnly && <button type="button" className="secondary" disabled={downloading} onClick={() => download("bill")}>
           Download bill PDF
-        </button>
+        </button>}
         {bill.demoPayment && (
           <button type="button" className="secondary" disabled={downloading} onClick={() => download("receipt")}>
-            Download demo receipt PDF
+            {receiptOnly ? "Receipt PDF ↓" : "Download demo receipt PDF"}
           </button>
         )}
       </div>
@@ -85,12 +85,8 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
 
   return (
     <main className="customer-billing">
-      <header className="customer-billing-header">
-        <div>
-          <p className="customer-billing-brand">MeterIQ</p>
-          <h1>My electricity bills</h1>
-          <p>{user ? `Signed in as ${user.fullName || user.email}` : "Explore with sample household bills."}</p>
-        </div>
+      <header className="portal-bar">
+        <strong><img src={import.meta.env.BASE_URL + "meter-mark.svg"} alt="" width="36" height="36"/>MeterIQ</strong>
         {onLogout && (
           <div className="customer-billing-account-actions">
             {onSwitchAccount && <button type="button" className="primary" onClick={onSwitchAccount}>Switch account</button>}
@@ -98,17 +94,22 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
           </div>
         )}
       </header>
+      <div className="portal-body">
+        <div className="customer-billing-header">
+          <h1>My electricity bills</h1>
+          <p>{user ? `Signed in as ${user.fullName || user.email}` : "Explore with sample household bills."}</p>
+        </div>
 
       {(statement?.demoPaymentsEnabled || statement?.bills.some((bill) => bill.demoPaymentAllowed)) && (
-        <p className="customer-billing-notice">Demo payments are enabled. This checkout does not charge you or ask for payment details.</p>
+        <p className="customer-billing-notice">Demo payments only. No money will be charged.</p>
       )}
       {error && <p className="customer-billing-error" role="alert">{error}</p>}
       {notice && <p className="customer-billing-notice" role="status">{notice}</p>}
       {!statement && !error && <p role="status">Loading your bills…</p>}
       {statement?.bills.length === 0 && <p>No bills have been issued to your account yet.</p>}
-      {user && statement?.bills.length > 0 && (
+      {statement?.bills.length > 0 && (
         <Suspense fallback={<p role="status">Loading bill history…</p>}>
-          <BillHistory bills={statement.bills} />
+          <BillHistory bills={statement.bills} renderReceipt={user ? bill => <BillDownloads bill={bill} receiptOnly /> : null} />
         </Suspense>
       )}
       {statement && statement.bills.length > 0 && (
@@ -149,6 +150,7 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
         </section>
       )}
       {user && <p>Questions about your readings or charges? Contact your MeterIQ Controller and include the meter ID and billing month.</p>}
+      </div>
     </main>
   );
 }

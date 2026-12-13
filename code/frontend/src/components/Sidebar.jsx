@@ -173,7 +173,7 @@ export default function Sidebar({
   ];
 
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const logoUrl = `${baseUrl.replace(/\/$/, "")}/meteriq-logo.png`;
+  const logoUrl = `${baseUrl.replace(/\/$/, "")}/meter-mark.svg`;
 
   const handleNavClick = (id) => {
     setPage(id);
