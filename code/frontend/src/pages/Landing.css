@@ -1,0 +1,99 @@
+.mi-home {
+  --ink:#071f30;
+  --mint:#95f1d5;
+  --sea:#006957;
+  color:var(--ink);
+  background:#f6f8f5;
+  font:16px/1.55 Inter, "Segoe UI", Arial, sans-serif;
+}
+.mi-home :is(h1,h2,p){margin:0}
+.mi-home a {color:inherit;text-decoration:none}
+.mi-home a:hover {text-decoration:underline;text-underline-offset:5px}
+.mi-home :focus-visible {outline:3px solid #eb9527;outline-offset:4px}
+.mi-width {width:min(88%,1280px);margin-inline:auto;position:relative}
+.mi-sky {color:white;background:linear-gradient(170deg,#061a29 5%,#0a3042 55%,#237380 80%,#669492);position:relative;isolation:isolate}
+.mi-scene {width:100%;height:clamp(235px,24vw,395px);position:absolute;bottom:0;left:0;z-index:-1}
+.mi-pulse {animation:mi-current 7s linear infinite}
+@keyframes mi-current {to{stroke-dashoffset:-450}}
+.mi-line,.mi-word,.mi-line nav,.mi-actions,.mi-pair,.mi-check,.mi-submit {display:flex;align-items:center}
+.mi-line,.mi-pair,.mi-submit {justify-content:space-between}
+.mi-line {min-height:84px;border-bottom:1px solid #ffffff36;font-size:14px}
+.mi-word {gap:9px;font-size:26px;font-weight:700;letter-spacing:-1.1px}
+.mi-word svg,.mi-line nav span {color:var(--mint)}
+.mi-line nav {gap:clamp(20px,3.2vw,56px);font-weight:500}
+.mi-line nav a:last-child {border:1px solid #ffffff54;border-radius:8px;padding:9px 19px}
+.mi-line nav span,.mi-actions span {margin-left:8px}
+.mi-hero {position:static;display:grid;grid-template-columns:1.52fr 1fr;gap:5%;align-items:start;padding:clamp(56px,6vw,94px) 0 clamp(180px,16vw,270px)}
+.mi-intro {padding-top:10px}
+.mi-tag {display:flex;align-items:center;gap:13px;font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mint)}
+.mi-tag::before {content:"";background:currentColor;width:30px;height:2px}
+.mi-intro h1,.mi-review h2 {font:normal clamp(50px,5.25vw,82px)/1.035 Georgia,"Times New Roman",serif;letter-spacing:-.045em;margin:24px 0}
+.mi-intro h1+p {max-width:490px;color:#e1eff2;font-size:clamp(17px,1.35vw,20px);line-height:1.55}
+.mi-actions {gap:14px;margin:30px 0 13px;flex-wrap:wrap}
+.mi-actions a {padding:14px 20px;border-radius:8px;font-size:15px;font-weight:600;background:var(--mint);color:var(--ink);transition:transform .2s}
+.mi-actions a+a {background:#0d3444;color:white;border:1px solid #ffffff69;padding:13px 19px}
+.mi-actions a:hover {transform:translateY(-2px);text-decoration:none;box-shadow:0 0 0 2px white}
+.mi-intro small {font-size:13px;color:#d4e9ee}
+.mi-access {background:#fff;color:var(--ink);border-radius:21px;padding:clamp(26px,3vw,46px);box-shadow:0 24px 65px #00142340;width:100%;max-width:455px;justify-self:end}
+.mi-access h2 {font-size:clamp(27px,2.3vw,36px);line-height:1.15;letter-spacing:-.045em}
+.mi-access p {color:#465c68;font-size:15px;margin:8px 0 24px}
+.mi-access label {font-size:14px;font-weight:600}
+.mi-access input:not([type=checkbox]) {width:100%;min-height:49px;padding:12px 14px;border:1px solid #98acb4;border-radius:8px;color:var(--ink);background:#fbfdfd;font-size:16px;margin-top:6px}
+.mi-access input::placeholder {color:#5b6d75}
+.mi-access .mi-pass input {padding-right:68px}
+.mi-pair {margin-top:18px}
+.mi-pass {position:relative}
+.mi-access button[type=button] {background:transparent;border:none;padding:3px 0;font-size:14px;font-weight:600;color:var(--sea)}
+.mi-pass button {position:absolute;right:14px;top:50%;transform:translateY(-40%)}
+.mi-access button[type=button]:hover {text-decoration:underline}
+.mi-access label.mi-check {font-size:14px;font-weight:400;gap:10px;margin:21px 0;cursor:pointer}
+.mi-check input {accent-color:var(--sea);width:17px;height:17px;margin:0}
+.mi-submit {border:0;background:var(--sea);color:white;padding:11px 19px;border-radius:8px;font-weight:600;width:100%;min-height:52px}
+.mi-submit span {font-size:22px;line-height:1}
+.mi-submit:hover {background:#004f42}
+.mi-access [role=alert] {color:#a32725}
+.mi-access [role=status] {font-size:14px;margin:6px 0}
+.mi-review {display:grid;grid-template-columns:1fr 1.15fr;gap:10%;padding:80px 0;border-bottom:1px solid #becdce}
+.mi-review h2 {font-size:clamp(34px,3.5vw,54px)}
+.mi-review p:not(.mi-tag) {color:#39505b;margin:14px 0;max-width:46ch}
+.mi-review .mi-tag,.mi-review a {color:var(--sea)}
+.mi-review a {font-weight:600}
+.mi-review details {border-top:1px solid #a9bcbe;padding:17px 0}
+.mi-review summary {cursor:pointer;font-weight:600;font-size:19px;list-style:none}
+.mi-review summary::-webkit-details-marker {display:none}
+.mi-review summary::after {content:"+";float:right;color:var(--sea)}
+.mi-review [open] summary::after {content:"−"}
+.mi-review table {width:100%;border-collapse:collapse;text-align:right;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent}
+.mi-review caption {text-align:left;margin-bottom:14px;font-weight:600}
+.mi-review :is(th,td) {text-align:right;white-space:normal;border-bottom:1px solid #cfdbdc;padding:10px 6px;color:inherit;background:transparent}
+.mi-review th:first-child {text-align:left}
+.mi-home footer {border:0}
+@media(max-width:1050px){
+  .mi-width {width:92%}
+  .mi-hero {grid-template-columns:1.25fr 1fr;gap:4%}
+  .mi-actions {gap:10px}
+  .mi-actions a,.mi-actions a+a {padding:12px;font-size:14px}
+  .mi-actions span {margin-left:2px}
+}
+@media(max-width:820px){
+  .mi-width {width:min(89%,580px)}
+  .mi-line {min-height:69px}
+  .mi-line nav a:not(:last-child) {display:none}
+  .mi-hero,.mi-review {display:block;padding:42px 0}
+  .mi-intro {padding:0 0 190px;position:relative}
+  .mi-intro h1 {font-size:clamp(33px,9.9vw,61px);margin:17px 0}
+  .mi-actions {margin-top:21px}
+  .mi-actions a {flex:1 1 auto;text-align:center}
+
+  .mi-sky {background:var(--ink)}
+  .mi-hero {position:static;padding-bottom:0}
+  .mi-access {position:relative;max-width:none;border-radius:16px;padding:25px;margin-bottom:0}
+  .mi-scene {height:173px;width:112%;left:-6%;background:linear-gradient(transparent,#307781 62%,var(--ink) 91%)}
+  .mi-sky {padding-bottom:32px}
+  .mi-review>div+div {margin-top:30px}
+  .mi-review table {font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .mi-pulse {animation:none}
+  .mi-actions a:hover {transition:none;transform:none}
+}

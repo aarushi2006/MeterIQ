@@ -212,6 +212,80 @@ describe("MeterIQ customer billing", function () {
       assert.deepEqual((await withToken(request(app).get(route), "neighbour")).body.bills, []);
     });
 
+    it("requires a verified Controller correction and rejects stale or overlapping periods", async function () {
+      await assignment("customer");
+      const path = `/api/billing/customers/${jobs.customer.id}/meters/eligibility`;
+      const extend = (account, extra = {}) => withToken(request(app).put(path), account)
+        .send({ meterId, previous: month, firstMonth: "2019-12", verified: true, ...extra });
+      assert.equal((await extend("customer")).status, 403);
+      assert.equal((await extend("admin", { verified: false })).status, 400);
+      assert.equal((await extend("admin", { firstMonth: "2020-03" })).status, 400);
+      await Bill.create({ ...sample, customer: jobs.neighbour.id, meterId, month: "2019-11" });
+      assert.equal((await extend("admin", { firstMonth: "2019-11" })).status, 409);
+      assert.equal((await extend("admin")).status, 200);
+      assert.equal((await extend("admin")).status, 409);
+      const link = await BillingMeter.findOne({ meterId }).lean();
+      assert.equal(link.firstMonth, "2019-12");
+      assert.equal(link.eligibilityChanges.length, 1);
+      assert.equal(String(link.eligibilityChanges[0].changedBy), jobs.admin.id);
+    });
+
+    describe("automatic monthly issuance", function () {
+      const { generateMonthlyBills } = require("../src/services/monthlyBilling");
+      let plan;
+      beforeEach(async function () {
+        await assignment("customer", "admin", "2019-12");
+        const preview = await generate();
+        const issued = await generate({ approvedPreview: preview.body.preview });
+        const templateId = issued.body.bill.id;
+        await pay(templateId, "customer");
+        plan = { templateId, meterId, from: "2019-12", through: "2020-04" };
+        mlService.fetchFromML = async (_, { start, end }) => ({
+          points: Array.from({ length: Number(end.slice(-2)) }, (_, i) => ({
+            timestamp: start.slice(0, 8) + String(i + 1).padStart(2, "0"),
+            interval_count: 480, consumption: 4.125,
+          })),
+        });
+      });
+
+      it("backfills four months once across overlapping runs and preserves the paid receipt", async function () {
+        const before = await Bill.findById(plan.templateId).lean();
+        const dry = await generateMonthlyBills(plan, { preview: true });
+        assert.equal(dry.filter(r => r.status === "preview").length, 4);
+        assert.equal(await Bill.countDocuments({ meterId }), 1);
+        const runs = await Promise.all([generateMonthlyBills(plan), generateMonthlyBills(plan)]);
+        assert.equal(runs.flat().filter(r => r.status === "issued").length, 4);
+        assert.deepEqual(await Bill.findById(plan.templateId).lean(), before);
+        assert.ok(before.demoPayment.reference);
+        const response = await withToken(request(app).get("/api/billing/bills"), "customer");
+        const history = response.body.bills.filter(b => b.meterId === meterId);
+        assert.deepEqual(history.map(b => b.month), ["2020-04", "2020-03", "2020-02", "2020-01", "2019-12"]);
+        assert.equal(history[4].dueDate, "2020-01-15");
+        assert.equal(history[0].amountPaise, 99219);
+        assert.equal(history.filter(b => b.demoPayment).length, 1);
+        assert.ok((await generateMonthlyBills(plan)).every(r => r.status === "existing"));
+      });
+
+      it("skips unfinished months, retries missing data and leaves complete statements alone", async function () {
+        const now = new Date("2020-01-23T00:00:00Z");
+        const complete = mlService.fetchFromML;
+        mlService.fetchFromML = async () => ({ points: [] });
+        assert.deepEqual(await generateMonthlyBills(plan, { now }), [{ month: "2019-12", status: "incomplete" }]);
+        mlService.fetchFromML = complete;
+        assert.equal((await generateMonthlyBills(plan, { now }))[0].status, "issued");
+        assert.equal(await Bill.countDocuments({ meterId }), 2);
+      });
+
+      it("rejects mismatched templates, unauthorized periods and inactive customers", async function () {
+        await assert.rejects(generateMonthlyBills({ ...plan, meterId: "other" }), /itemized/);
+        await assert.rejects(generateMonthlyBills({ ...plan, from: "2019-11" }), /eligibility/);
+        await assert.rejects(generateMonthlyBills({ ...plan, through: "2021-04" }), /12 months/);
+        await User.updateOne({ _id: jobs.customer.id }, { isActive: false });
+        await assert.rejects(generateMonthlyBills(plan), /eligibility/);
+        assert.equal(await Bill.countDocuments({ meterId }), 1);
+      });
+    });
+
     it("blocks partial months and requires another review if readings change", async function () {
       await assignment("customer");
       points[0].interval_count -= 1;

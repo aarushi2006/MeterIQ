@@ -75,3 +75,21 @@ test("temporary API failure preserves a retry without showing private content", 
   await expect(page.getByText("My electricity bills")).toHaveCount(0);
   expect(await page.evaluate(() => !!sessionStorage.getItem("meteriq_session"))).toBe(true);
 });
+
+test("landing page supports keyboard navigation, billing preview and account help", async ({page}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", {name:/From meter readings/})).toBeVisible();
+  const email = page.getByLabel("Email", {exact:true});
+  await page.getByRole("link", {name:"Sign in",exact:true}).click();
+  await expect(email).toBeFocused();
+  await email.press("Tab");
+  await expect(page.getByRole("button", {name:"Need help?"})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Contact your MeterIQ Controller/)).toBeVisible();
+  await page.getByRole("button",{name:"Sign In to Portal"}).click();
+  await expect(page.getByRole("alert")).toContainText("required");
+  await expect(page.getByRole("table")).toContainText("8.545");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("link",{name:"Try customer billing",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"My electricity bills"})).toBeVisible();
+});

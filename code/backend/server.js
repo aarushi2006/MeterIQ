@@ -8,6 +8,8 @@ const mongoose = require("mongoose");
 const PORT = Number(process.env.PORT || 10000);
 const HOST = process.env.HOST || "0.0.0.0";
 
+const { startMonthlyBilling } = require("./src/services/monthlyBilling");
+let billingTimer;
 let server;
 
 async function startServer() {
@@ -22,6 +24,12 @@ async function startServer() {
 
     console.log("MongoDB connection verified.");
 
+    try {
+      billingTimer = startMonthlyBilling(process.env.MONTHLY_BILLING_PLAN);
+    } catch {
+      console.error("Invalid MONTHLY_BILLING_PLAN. Automatic issuance disabled.");
+    }
+
     server = app.listen(PORT, HOST, () => {
       console.log(`MeterIQ API listening on http://${HOST}:${PORT}`);
     });
@@ -34,6 +42,7 @@ async function startServer() {
 function shutdown(signal) {
   console.log(`${signal} received, shutting down MeterIQ API.`);
 
+  clearInterval(billingTimer);
   if (!server) {
     process.exit(0);
     return;

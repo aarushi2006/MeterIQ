@@ -410,3 +410,42 @@ Open **Try customer billing with sample bills** from the MeterIQ sign-in
 screen. The walkthrough uses sample statements and saves simulated receipts
 in the browser. The regular frontend build includes it at
 `/billing-demo.html` without requiring an account or an API connection.
+
+### Optional automatic monthly statements
+
+The backend accepts one operator-approved schedule in the deployment's
+`MONTHLY_BILLING_PLAN` environment variable. Leave it unset to disable the job.
+Use a JSON object with these fields, replacing both placeholders before use.
+
+```json
+{"meterId":"<linked meter>","templateId":"<itemized statement ID>","from":"2019-12","through":"2020-04"}
+```
+
+The template selects the customer and supplies the per-kWh rate, flat fixed
+charge and flat tax in paise. Only use a range with the same approved tariff.
+The due date is the 15th of the next month, so historical bills can be overdue
+immediately. The entire range must be eligible for this active customer's
+meter assignment. The inclusive range is limited to 12 months.
+
+On API startup and every six hours while running, the worker checks completed
+UTC months. Missing or incomplete readings are retried on later runs. Existing
+statements, payments and receipts are never updated. The unique account/month/
+meter index protects concurrent runs. A sleeping host catches up on restart.
+Removing the variable and restarting stops future runs and retains all issued
+bills. No payment is initiated.
+
+To inspect a proposed plan without writing bills, from code/backend with the
+target database, ML service and plan explicitly configured, run:
+
+```sh
+node -e '
+require("dotenv").config()
+const db = require("mongoose")
+const { generateMonthlyBills } = require("./src/services/monthlyBilling")
+db.connect(process.env.MONGODB_URI, { autoCreate: false, autoIndex: false })
+  .then(() => generateMonthlyBills(JSON.parse(process.env.MONTHLY_BILLING_PLAN), { preview: true }))
+  .then(rows => console.table(rows))
+  .catch(() => { console.error("Check plan and billing service configuration"); process.exitCode = 1 })
+  .finally(() => db.disconnect())
+'
+```

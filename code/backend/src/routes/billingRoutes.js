@@ -95,6 +95,30 @@ router.post("/customers/:customerId/meters", authorize("admin"), asyncHandler(as
   }
 }));
 
+// Extend a verified assignment only. This cannot transfer a meter or rewrite statements.
+router.put("/customers/:customerId/meters/eligibility", authorize("admin"), asyncHandler(async (req, res) => {
+  const { customerId } = req.params;
+  const { meterId, previous, firstMonth, verified } = req.body || {};
+  if (!mongoose.isObjectIdOrHexString(customerId) || !meterIdFrom(meterId) || verified !== true ||
+      ![previous, firstMonth].every(m => typeof m === "string" && isBillingMonth(m)) || firstMonth >= previous) {
+    throw billingError(400, "Verify ownership and select an earlier eligible month.");
+  }
+  if (!await activeCustomer(customerId)) throw billingError(404, "Active customer account not found.");
+  if (await CustomerBill.exists({ meterId, customer: { $ne: customerId }, month: { $gte: firstMonth, $lt: previous } })) {
+    throw billingError(409, "Another account has a statement in this period.");
+  }
+  const updated = await BillingMeter.findOneAndUpdate(
+    { customer: customerId, meterId, firstMonth: previous },
+    {
+      $set: { firstMonth },
+      $push: { eligibilityChanges: { from: previous, to: firstMonth, changedBy: req.user.id, changedAt: new Date() } },
+    },
+    { new: true }
+  ).select("meterId firstMonth -_id").lean();
+  if (!updated) throw billingError(409, "Check the linked meter and refresh its start month.");
+  res.json(updated);
+}));
+
 router.post("/bills/from-meter", authorize("admin"), asyncHandler(async (req, res) => {
   const input = req.body || {};
   const { customerId, month, approvedPreview } = input;

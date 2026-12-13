@@ -61,6 +61,32 @@ export default function CustomerBillManager({ customer, onClose }) {
     }
   }
 
+  async function extendEligibility(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setPreview(null);
+    try {
+      const updated = await apiClient(assignmentUrl + "/eligibility", {
+        method: "PUT",
+        body: JSON.stringify({
+          meterId, previous: selectedMeter.firstMonth,
+          firstMonth: data.get("earlier"), verified: data.has("verified"),
+        }),
+      });
+      setMeters(current => current.map(m => m.meterId === updated.meterId ? updated : m));
+      setNotice(`Meter ${meterId} is eligible from ${updated.firstMonth}. Existing bills are unchanged.`);
+      form.reset();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function calculate(event) {
     event.preventDefault();
     const { month, dueDate, rate, fixed, tax } = Object.fromEntries(new FormData(event.currentTarget));
@@ -128,7 +154,7 @@ export default function CustomerBillManager({ customer, onClose }) {
       {selectedMeter && (
         <form className="billing-manager-form" key={meterId} onSubmit={calculate} onChange={() => setPreview(null)}>
           <label>Linked meter
-            <select value={meterId} onChange={(event) => setMeterId(event.target.value)}>
+            <select disabled={busy} value={meterId} onChange={(event) => setMeterId(event.target.value)}>
               {meters.map((meter) => <option key={meter.meterId}>{meter.meterId}</option>)}
             </select>
           </label>
@@ -139,6 +165,16 @@ export default function CustomerBillManager({ customer, onClose }) {
           ))}
           <button className="primary" disabled={busy}>{busy ? "Working…" : "Preview bill"}</button>
         </form>
+      )}
+      {selectedMeter && (
+        <details key={meterId + selectedMeter.firstMonth}>
+          <summary>Extend billing eligibility for {meterId} · currently from {selectedMeter.firstMonth}</summary>
+          <form className="billing-manager-form" onSubmit={extendEligibility}>
+            <label>Earlier start month<input name="earlier" type="month" required /></label>
+            <label><input type="checkbox" name="verified" required /> I verified this meter belonged to {customer.fullName} for the earlier period.</label>
+            <button className="secondary" disabled={busy}>Extend eligibility</button>
+          </form>
+        </details>
       )}
       {bills.length > 0 && (
         <div>
