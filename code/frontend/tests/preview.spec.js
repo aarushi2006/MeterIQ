@@ -83,15 +83,18 @@ test("landing page supports keyboard navigation, billing preview and account hel
   await page.getByRole("link", {name:"Sign in",exact:true}).click();
   await expect(email).toBeFocused();
   await email.press("Tab");
-  await expect(page.getByRole("button", {name:"Need help?"})).toBeFocused();
+  await expect(page.getByLabel("Password", {exact:true})).toBeFocused();
+  await page.getByRole("button", {name:"Need help?"}).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/Contact your MeterIQ Controller/)).toBeVisible();
   await page.getByRole("button",{name:"Sign In to Portal"}).click();
   await expect(page.getByRole("alert")).toContainText("required");
   await expect(page.getByRole("table")).toContainText("8.545");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("link",{name:"Try customer billing",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"My electricity bills"})).toBeVisible();
+  await page.getByRole("link",{name:"View sample bills",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Sample electricity bills"})).toBeVisible();
+  await page.getByRole("link",{name:/Sign in to view my bills/}).click();
+  await expect(email).toBeFocused();
 });
 
 test("five customer bills match the chart and February receipt", async ({page}) => {
@@ -107,6 +110,15 @@ test("five customer bills match the chart and February receipt", async ({page}) 
   await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(5);
   await expect(page.locator(".bill-usage-chart .recharts-bar-rectangle path")).toHaveCount(5);
   await expect(page.locator(".balance-panel strong")).toHaveText("₹400.00");
+  await expect(page.locator(".customer-bill:visible")).toHaveCount(0);
+  await page.getByRole("button", {name:"Cost (₹)"}).click();
+  await expect(page.getByRole("heading", {name:"Monthly charges"})).toBeVisible();
+  await expect(page.locator(".bill-history-panel [aria-live]").first()).toContainText("₹100.00");
+  await page.getByRole("button", {name:"kWh"}).click();
+  await page.getByRole("button", {name:"Unpaid",exact:true}).click();
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(4);
+  await page.getByRole("button", {name:"Paid",exact:true}).click();
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(1);
   const feb = page.getByRole("row",{name:/February 2020/});
   await expect(feb).toContainText("Paid (demo)");
   await expect(feb.getByRole("button",{name:/Receipt PDF/})).toBeVisible();
@@ -118,5 +130,62 @@ test("five customer bills match the chart and February receipt", async ({page}) 
   expect(await (await download).failure()).toBeNull();
   await feb.getByRole("link").press("Enter");
   await expect(page.locator("#bill-2020-02")).toBeFocused();
+  await expect(page.locator(".customer-bill:visible")).toHaveCount(1);
+  await page.getByRole("link", {name:/Back to history/}).press("Enter");
+  await expect(page.locator(".customer-bill:visible")).toHaveCount(0);
+  await page.getByRole("button", {name:"All",exact:true}).click();
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(5);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("portal validation, password visibility, retry and account switching", async ({page}) => {
+  let attempts = 0;
+  await page.route("**/auth/login", route => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({status:401, json:{message:"Invalid credentials"}})
+      : route.fulfill({json:{token:"test-fixture", user:{id:"test",role:"customer",fullName:"Sample"}}});
+  });
+  await page.route("**/auth/logout", route => route.fulfill({status:204}));
+  await page.route("**/billing/bills", route => route.fulfill({json:{bills:[]}}));
+  await page.goto("/");
+  const email = page.getByLabel("Email", {exact:true});
+  const password = page.getByLabel("Password", {exact:true});
+  await email.fill("incomplete");
+  await password.fill("fixture-only");
+  await page.getByRole("button",{name:"Show password"}).click();
+  await expect(password).toHaveAttribute("type","text");
+  await page.getByRole("button",{name:"Hide password"}).click();
+  await expect(password).toHaveAttribute("type","password");
+  await password.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("valid email");
+  await expect(email).toBeFocused();
+  expect(attempts).toBe(0);
+  await email.fill("sample@example.com");
+  await password.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Invalid credentials");
+  await page.getByRole("button",{name:"Sign in to portal"}).click();
+  await expect(page.getByText("My electricity bills")).toBeVisible();
+  await page.getByRole("button",{name:"Switch account"}).click();
+  await expect(email).toBeFocused();
+  await expect(password).toHaveValue("");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("sample checkout can be cancelled, paid, filtered and reset", async ({page}) => {
+  await page.goto("/billing-demo.html");
+  await page.getByRole("link",{name:/View latest bill/}).click();
+  const pay = page.getByRole("button",{name:"Try demo payment"});
+  await pay.click();
+  await page.getByRole("button",{name:"Cancel"}).click();
+  await pay.click();
+  await page.getByRole("button",{name:"Confirm demo payment"}).click();
+  await expect(page.locator(".customer-bill-receipt")).toContainText("DEMO-");
+  await page.getByRole("link",{name:/Back to history/}).click();
+  await page.getByRole("button",{name:"Paid",exact:true}).click();
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(1);
+  await page.getByRole("button",{name:"Reset demo bills"}).click();
+  await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(3);
+  await expect(page.locator(".bill-state.settled")).toHaveCount(0);
 });

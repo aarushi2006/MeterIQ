@@ -53,7 +53,7 @@ function BillingDemo() {
   return (
     <div className="billing-demo">
       <nav className="billing-demo-nav" aria-label="Demo navigation">
-        <a href={import.meta.env.BASE_URL}>← Back to MeterIQ</a>
+        <a href={import.meta.env.BASE_URL + "#login-email"}>Sign in to view my bills →</a>
         <button className="secondary" onClick={reset}>Reset demo bills</button>
       </nav>
       <CustomerBilling key={version} billing={demoBilling} />
