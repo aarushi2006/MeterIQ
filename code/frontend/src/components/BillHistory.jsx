@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Cell, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Cell, LabelList, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import GridLandscape from "./GridLandscape";
 import { billAmount, billDate, billMonth, billStatus, billUsage } from "../services/billFormatting";
 
 const axisMonth = new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
@@ -27,7 +28,7 @@ function monthlyTotals(bills) {
   return points;
 }
 
-export default function BillHistory({ bills, renderReceipt }) {
+export default function BillHistory({ bills, renderDownloads }) {
   const [cost, setCost] = useState(false);
   const [filter, setFilter] = useState("All");
   const usage = monthlyTotals(bills);
@@ -44,12 +45,13 @@ export default function BillHistory({ bills, renderReceipt }) {
   return (
     <div className="bill-overview">
       <section className="balance-panel" aria-labelledby="balance-heading">
+        <GridLandscape />
         <h2 id="balance-heading">Amount due</h2>
         <strong>{billAmount(balance)}</strong>
         <p>{outstanding.length ? `${outstanding.length} unpaid · ${bills.length} ${bills.length === 1 ? "bill" : "bills"} shown` : "All listed bills settled"}</p>
         <div className="balance-line">
-          <span>Latest bill · {billMonth(bills[0].month)}</span>
-          <b>{billAmount(bills[0].amountPaise)}</b>
+          <span>{billMonth(bills[0].month)} · {billAmount(bills[0].amountPaise)}</span>
+          <small>{billStatus(bills[0])}{outstanding.includes(bills[0]) && ` · Due ${billDate(bills[0].dueDate)}`}</small>
         </div>
         <a href={`#bill-${bills[0].id}`}>View latest bill <span aria-hidden="true">→</span></a>
       </section>
@@ -69,16 +71,19 @@ export default function BillHistory({ bills, renderReceipt }) {
         {usage.some(point => point.usageKwh == null) && <p>Gaps indicate months without a bill.</p>}
         <div className="bill-usage-chart" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={usage} margin={{ top: 10, right: 12, bottom: 4, left: 4 }}>
+            <BarChart data={usage} margin={{ top: 24, right: 6, bottom: 2, left: 0 }}>
               <CartesianGrid stroke="var(--border-color)" vertical={false} strokeDasharray="4 4" />
               <XAxis axisLine={false} tickLine={false} dataKey="month" tickFormatter={(month) => axisMonth.format(new Date(`${month}-01`))}
                 tick={{ fill: "var(--text-secondary)", fontSize: 12 }} minTickGap={6} interval={usage.length <= 5 ? 0 : "preserveStartEnd"} />
-              <YAxis axisLine={false} tickLine={false} width={44} tickFormatter={value => cost ? value / 100 : value} tick={{ fill: "var(--text-secondary)", fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} width={36} tickFormatter={value => cost ? value / 100 : value} tick={{ fill: "var(--text-secondary)", fontSize: 12 }} />
               <Tooltip isAnimationActive={false} labelFormatter={billMonth} formatter={value => [formatValue(value), cost ? "Charges" : "Usage"]}
                 contentStyle={{ backgroundColor: "var(--surface)", color: "var(--text-primary)", borderColor: "var(--border-color)" }}
                 itemStyle={{ color: "var(--text-primary)" }} cursor={{ fill: "var(--border-color)", opacity: 0.45 }} />
-              <Bar dataKey={metric} maxBarSize={38} radius={[5, 5, 0, 0]} isAnimationActive={false}>
-                {usage.map(point => <Cell key={point.month} fill={point === current ? "#174bcc" : "#708ab7"}/>)}
+              <Bar dataKey={metric} maxBarSize={44} radius={[5, 5, 0, 0]} isAnimationActive={false}>
+                {usage.length <= 5 && <LabelList dataKey={metric} position="top" offset={7}
+                  fontSize={11} fontWeight={600} fill="#364c6c"
+                  formatter={value => value == null ? "" : (cost ? Math.round(value / 100) : Number(value.toFixed(1)))} />}
+                {usage.map(point => <Cell key={point.month} fill={point === current ? "#174bcc" : "#6889c0"}/>)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -108,6 +113,7 @@ export default function BillHistory({ bills, renderReceipt }) {
                 <th scope="col">Total</th>
                 <th scope="col">Due date</th>
                 <th scope="col">Status</th>
+                {renderDownloads && <th scope="col">Documents</th>}
               </tr>
             </thead>
             <tbody>
@@ -116,11 +122,11 @@ export default function BillHistory({ bills, renderReceipt }) {
                   <th scope="row"><a href={`#bill-${bill.id}`}>{billMonth(bill.month)}</a></th>
                   <td>{bill.meterId}</td>
                   <td>{billUsage(bill.usageKwh)}</td>
-                  <td>{billAmount(bill.amountPaise)}</td>
+                  <td><b>{billAmount(bill.amountPaise)}</b></td>
                   <td>{billDate(bill.dueDate)}</td>
                   <td><span className={bill.demoPayment || !bill.amountPaise ? "bill-state settled" : "bill-state"}>{billStatus(bill)}</span>
-                    {bill.demoPayment && renderReceipt?.(bill)}
                   </td>
+                  {renderDownloads && <td className="bill-documents">{renderDownloads(bill)}</td>}
                 </tr>
               ))}
             </tbody>

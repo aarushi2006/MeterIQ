@@ -11,7 +11,16 @@ const defaultBilling = {
   pay: (id) => apiClient(`/billing/bills/${id}/demo-payment`, { method: "POST" }),
 };
 
-function BillDownloads({ bill, receiptOnly = false }) {
+function DownloadIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+    </svg>
+  );
+}
+
+function BillDownloads({ bill, compact = false }) {
   const request = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
@@ -35,12 +44,12 @@ function BillDownloads({ bill, receiptOnly = false }) {
   return (
     <>
       <div className="customer-billing-account-actions">
-        {!receiptOnly && <button type="button" className="secondary" disabled={downloading} onClick={() => download("bill")}>
-          Download bill PDF
-        </button>}
+        <button type="button" className="secondary" disabled={downloading} onClick={() => download("bill")}>
+          {compact ? <><DownloadIcon /> Bill PDF</> : "Download bill PDF"}
+        </button>
         {bill.demoPayment && (
           <button type="button" className="secondary" disabled={downloading} onClick={() => download("receipt")}>
-            {receiptOnly ? "Receipt PDF ↓" : "Download demo receipt PDF"}
+            {compact ? <><DownloadIcon /> Receipt PDF</> : "Download demo receipt PDF"}
           </button>
         )}
       </div>
@@ -110,7 +119,7 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
       {statement?.bills.length === 0 && <p>No bills have been issued to your account yet.</p>}
       {statement?.bills.length > 0 && (
         <Suspense fallback={<p role="status">Loading bill history…</p>}>
-          <BillHistory bills={statement.bills} renderReceipt={user ? bill => <BillDownloads bill={bill} receiptOnly /> : null} />
+          <BillHistory bills={statement.bills} renderDownloads={user ? bill => <BillDownloads bill={bill} compact /> : null} />
         </Suspense>
       )}
       {statement && statement.bills.length > 0 && (
