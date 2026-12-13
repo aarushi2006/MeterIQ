@@ -1,0 +1,115 @@
+/* Customer portal */
+.customer-billing {
+  --text-secondary: #52617a;
+  --primary: #174bcc;
+  --primary-dark: #143999;
+  --line: #dde4ef;
+  min-height: 100vh;
+  background: #f4f6fa;
+  color: #142440;
+  font-variant-numeric: tabular-nums;
+}
+.portal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px max(5%, (100% - 1120px)/2);
+  gap: 12px;
+  flex-wrap: wrap;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.portal-bar strong {display:flex;align-items:center;gap:10px;font-size:24px;letter-spacing:-1px}
+.customer-billing .portal-bar button {background:white;color:#243959;border:1px solid var(--line);padding:10px 14px;border-radius:9px}
+.customer-billing .portal-bar button:hover {background:#eef3ff;color:#113d9d}
+.portal-body {width:min(90%,1120px);margin:auto;padding:28px 0}
+.customer-billing-header {margin-bottom:22px;overflow-wrap:anywhere}
+.customer-billing .customer-billing-header h1 {font-size:clamp(28px,3vw,36px);letter-spacing:-.04em;margin:0 0 5px}
+.customer-billing-header p,.portal-body>p:last-child {color:var(--text-secondary);margin:0}
+.customer-billing :focus-visible {outline:3px solid #174bcc;outline-offset:3px}
+.balance-panel a:focus-visible {outline-color:#ffcb77}
+.customer-billing button {min-height:42px;transition:none}
+.customer-billing-account-actions {display:flex;flex-wrap:wrap;gap:8px}
+.customer-billing-notice,.customer-billing-error {
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:12px 16px;
+  overflow-wrap:anywhere;
+}
+.customer-billing-notice {background:#e6eefa;color:#214478}
+.customer-billing-error {border-color:#b44949}
+.bill-overview {
+  display:grid;
+  grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+  gap:18px;
+  margin-bottom:20px;
+}
+.balance-panel,.bill-history-panel.card {border-radius:16px;padding:24px;min-width:0;position:relative}
+.balance-panel {
+  background:#132c56;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+}
+.bill-overview h2 {margin:0;font-size:19px;font-weight:600;letter-spacing:-.025em}
+.balance-panel strong {font-size:clamp(32px,3.5vw,48px);letter-spacing:-.04em;overflow-wrap:anywhere;margin-top:14px}
+.balance-panel p {color:#d1dff7;margin:6px 0 22px}
+.balance-line {margin-top:auto;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%;padding:18px 0;border-top:1px solid #456086}
+.balance-line span {color:#dae7ff}
+.customer-billing .balance-panel a {background:white;padding:13px 18px;border-radius:9px;color:#133374;text-decoration:none;font-weight:650}
+.balance-panel a span {margin-left:18px}
+.billing-tools {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.billing-options {display:flex;background:#edf1f8;border-radius:10px;padding:3px}
+.billing-options button {border:0;background:none;color:#42516b;font-size:13px;font-weight:600;padding:6px 13px;border-radius:8px;min-height:35px}
+.billing-options button[aria-pressed=true] {background:white;box-shadow:0 1px 4px #14244026;color:#1644b6}
+.billing-options button:hover {color:#0d337b;text-decoration:underline}
+.bill-history-panel p {margin:6px 0;color:var(--text-secondary);line-height:1.5}
+.bill-history-panel p b {color:#162b50}
+.usage-change {display:inline-block;margin-left:12px;font-size:13px}
+.bill-usage-chart {height:176px;margin-top:12px}
+.bill-history-panel:last-child {grid-column:1/-1}
+.bill-history-panel .table-wrap {overflow-x:auto;margin-top:14px}
+.bill-history-table {width:100%;font-size:14px}
+.bill-history-table :is(th,td) {white-space:nowrap;text-align:left;padding:14px 10px;border-bottom:1px solid #e6eaf2}
+.bill-history-table thead th {background:#f5f7fc;color:#465674;text-transform:none;letter-spacing:0}
+.bill-history-table tbody th {background:transparent;text-transform:none;letter-spacing:0;font-size:14px}
+.bill-history-table a {color:#1746b7;text-underline-offset:4px}
+.bill-state {display:inline-block;background:#fff0de;color:#843a0a;border-radius:20px;padding:5px 10px;font-size:13px;font-weight:600}
+.bill-state.settled {background:#d8f7ed;color:#006049}
+.bill-history-table .customer-billing-account-actions {display:inline-flex;margin-left:10px}
+.bill-history-table button.secondary {color:#1746b7;background:none;border:none;text-decoration:underline;padding:0;min-height:32px}
+.customer-bill dt {color:#52617a}
+.customer-bill .customer-billing-account-actions {margin-top:12px}
+.customer-billing .customer-bill button.secondary {color:#1746b7;border-color:#99afd9}
+@media(max-width:850px){
+  .bill-overview {grid-template-columns:minmax(0,1fr)}
+  .portal-body {width:93%;padding:18px 0}
+  .portal-bar {padding:14px 3.5%}
+  .customer-billing .portal-bar button {font-size:12px;padding:8px}
+  .balance-panel,.bill-history-panel.card {padding:17px}
+  .bill-history-table,.bill-history-table tbody {display:block}
+  .bill-history-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .bill-history-table tbody tr {display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 0;gap:5px;border-top:1px solid #e0e6ef}
+  .bill-history-table tbody :is(td,th) {padding:0;border:0;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  .bill-history-table tbody td:nth-child(4) {grid-area:1/2;text-align:right;font-weight:bold;font-size:15px}
+  .bill-history-table tbody td:nth-child(3) {text-align:right}
+  .bill-history-table tbody td:nth-child(2)::before {content:"Meter "}
+  .bill-history-table tbody td:nth-child(5)::before {content:"Due "}
+  .bill-history-table tbody td:last-child {text-align:right}
+  .bill-history-table .customer-billing-account-actions {display:flex;justify-content:flex-end;margin:0}
+}
+.customer-bill:not(:target) { display:none }
+.customer-bill:target {scroll-margin-block-start:1rem;max-width:620px;margin:0 auto 20px;outline:2px solid #174bcc}
+.bill-return {display:inline-block;margin-bottom:18px;color:#1746b7}
+@media(max-width:620px){
+  .usage-change {display:block;margin-left:0}
+  .billing-options button {min-height:40px;padding:6px 10px}
+  .bill-history-table button.secondary {min-height:40px}
+}
+.customer-bill h2 { margin: 0; font-size: 1.125rem; }
+.customer-bill-total { margin: .25rem 0 .8rem; font-size: 1.6rem; font-weight: 700; }
+.customer-bill dl > div { display: flex; gap: 1rem; justify-content: space-between; padding-block: .3rem; }
+.customer-bill dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.customer-bill-receipt { overflow-wrap: anywhere; }
+.customer-bill-confirm button { margin: 0 .5rem .5rem 0; }

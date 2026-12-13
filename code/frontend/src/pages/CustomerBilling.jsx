@@ -1,3 +1,4 @@
+import "./CustomerBilling.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import BillBreakdown from "../components/BillBreakdown";
 import { apiClient, downloadFile } from "../services/api";
@@ -96,8 +97,8 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
       </header>
       <div className="portal-body">
         <div className="customer-billing-header">
-          <h1>My electricity bills</h1>
-          <p>{user ? `Signed in as ${user.fullName || user.email}` : "Explore with sample household bills."}</p>
+          <h1>{user ? "My electricity bills" : "Sample electricity bills"}</h1>
+          <p>{user ? `Signed in as ${user.fullName || user.email}` : "These sample bills belong to a fictional household."}</p>
         </div>
 
       {(statement?.demoPaymentsEnabled || statement?.bills.some((bill) => bill.demoPaymentAllowed)) && (
@@ -116,6 +117,7 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
         <section className="customer-billing-list" aria-label="Recent monthly bills">
           {statement.bills.map((bill) => (
             <article id={`bill-${bill.id}`} tabIndex={-1} className="card customer-bill" key={bill.id}>
+              <a className="bill-return" href="#bill-history-heading">← Back to history</a>
               <h2>{billMonth(bill.month)}</h2>
               <p className="customer-bill-total">{billAmount(bill.amountPaise)}</p>
               <dl>
@@ -149,7 +151,7 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
           ))}
         </section>
       )}
-      {user && <p>Questions about your readings or charges? Contact your MeterIQ Controller and include the meter ID and billing month.</p>}
+      {user && <p>For billing questions, give your utility the meter ID and billing month.</p>}
       </div>
     </main>
   );

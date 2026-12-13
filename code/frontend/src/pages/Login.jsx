@@ -16,10 +16,19 @@ export default function Login({ onLogin, switchingAccount = false }) {
   const baseUrl = import.meta.env.BASE_URL || "/";
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setError("");
+    const fields = event.currentTarget.elements;
 
     if (!email.trim() || !password) {
       setError("Email and password are required.");
+      fields[!email.trim() ? "username" : "password"].focus();
+      return;
+    }
+
+    if (fields.username.validity.typeMismatch) {
+      setError("Enter a valid email address.");
+      fields.username.focus();
       return;
     }
 
@@ -64,29 +73,57 @@ export default function Login({ onLogin, switchingAccount = false }) {
             <p>Forecast electricity demand, investigate unusual usage and explain every charge on a customer’s bill.</p>
             <div className="mi-actions">
               <a href={forecast}>Explore ML analytics <span aria-hidden="true">↗</span></a>
-              <a href={demo}>Try customer billing <span aria-hidden="true">↗</span></a>
+              <a href={demo}>View sample bills <span aria-hidden="true">↗</span></a>
             </div>
             <small>Both previews use sample data. No sign-in required.</small>
             <GridLandscape />
           </section>
           <section className="mi-access" aria-labelledby="access-title">
             <h2 id="access-title">{switchingAccount ? "Sign in to another account" : "Welcome back"}</h2>
-            <p>Customers and utility staff sign in here.</p>
-            <form onSubmit={handleSubmit} noValidate>
+            <p>Access your bills or utility workspace.</p>
+            <form onSubmit={handleSubmit} onChange={() => setError("")} noValidate>
               <label htmlFor="login-email">Email</label>
-              <input type="email" id="login-email" autoComplete="username" placeholder="name@example.com" value={email} onChange={e=>setEmail(e.target.value)} required />
+              <div className="mi-field">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <rect x="3" y="5" width="18" height="14" rx="3" />
+                  <path d="m4 7 8 6 8-6" />
+                </svg>
+                <input type="email" id="login-email" name="username" autoComplete="username"
+                  autoFocus={switchingAccount || window.location.hash === "#login-email"}
+                  placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} required />
+              </div>
+              <label htmlFor="login-password">Password</label>
+              <div className="mi-field mi-pass">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <rect x="4" y="10" width="16" height="11" rx="3" />
+                  <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
+                </svg>
+                <input id="login-password" type={showPassword ? "text" : "password"} name="password"
+                  autoComplete="current-password" placeholder="Enter your password"
+                  value={password} onChange={e => setPassword(e.target.value)} required />
+                <button type="button" aria-controls="login-password" aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword(!showPassword)}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M2 12Q12-3 22 12Q12 27 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {showPassword && <path d="M3 3l18 18" />}
+                  </svg>
+                </button>
+              </div>
               <div className="mi-pair">
-                <label htmlFor="login-password">Password</label>
-                <button type="button" aria-expanded={showHelp} onClick={()=>setShowHelp(!showHelp)}>Need help?</button>
+                <label className="mi-check">
+                  <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} />
+                  Keep me signed in
+                </label>
+                <button type="button" aria-expanded={showHelp} aria-controls="account-help"
+                  onClick={() => setShowHelp(!showHelp)}>Need help?</button>
               </div>
-              {showHelp && <p role="status">Contact your MeterIQ Controller for an account, password reset or role change.</p>}
-              <div className="mi-pass">
-                <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required/>
-                <button type="button" aria-controls="login-password" onClick={()=>setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button>
-              </div>
-              <label className="mi-check"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/>Keep me signed in on this device</label>
+              <p id="account-help" hidden={!showHelp}>Contact your MeterIQ Controller for an account or a password reset.</p>
               {error && <p role="alert">{error}</p>}
-              <button className="mi-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in to portal"} <span aria-hidden="true">→</span></button>
+              <button className="mi-submit" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Signing in…" : "Sign in to portal"}
+                {!isSubmitting && <span aria-hidden="true">→</span>}
+              </button>
             </form>
           </section>
         </div>

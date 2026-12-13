@@ -44,7 +44,6 @@ export default function GridLandscape() {
         const d=`M${prev+dx*p} ${a} Q${(prev+x+dx*(p+s))/2} ${(a+b)/2+(x-prev)*.27} ${x+dx*s} ${b}`;
         return <g key={i+'-'+y+'-'+dx}>
           <path d={d} stroke="#092736" strokeWidth="1.3" fill="none"/>
-          {dx===60 && y===79 && <path d={d} fill="none" stroke="#a6fbe6" strokeWidth="2.6" strokeDasharray="10 440" className="mi-pulse"/>}
         </g>;
       }));
     })}
