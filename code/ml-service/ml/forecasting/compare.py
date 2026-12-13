@@ -55,12 +55,8 @@ def scores(y, pred):
             "mape": float(100*np.mean(errors[nz]/y[nz])) if nz.any() else None}
 
 
-def compare(frame):
-    data = design(frame)
-    train = data[(data.index >= TRAIN) & (data.index < START)]
-    test = data[(data.index >= START) & (data.index < END)]
-    if train.empty or test.empty:
-        raise ValueError("Need complete training and evaluation rows")
+def predict_methods(train, test):
+    """Fit the four comparison methods on the supplied training rows only."""
     predictions = {"Last reading": test["last"].to_numpy(),
                    "Last week": test["week"].to_numpy()}
     # A row-wise dot avoids spurious matmul warnings on Apple Accelerate.
@@ -77,6 +73,16 @@ def compare(frame):
         predictions[name] = model.predict(test[FEATURES]).clip(min=0)
     if not all(np.isfinite(values).all() for values in predictions.values()):
         raise ValueError("Non-finite forecast")
+    return predictions
+
+
+def compare(frame):
+    data = design(frame)
+    train = data[(data.index >= TRAIN) & (data.index < START)]
+    test = data[(data.index >= START) & (data.index < END)]
+    if train.empty or test.empty:
+        raise ValueError("Need complete training and evaluation rows")
+    predictions = predict_methods(train, test)
     report = {"meters": int(test.meter_id.nunique()), "train": len(train), "test": len(test), "positive": int((test.actual > 0).sum()),
               "models": {k: scores(test.actual.to_numpy(), v) for k, v in predictions.items()}}
     return report, pd.DataFrame({"Observed": test.actual, **predictions}, index=test.index)
