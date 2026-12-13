@@ -5,7 +5,8 @@
   "git": {
     "deploymentEnabled": {
       "fix/forecast-leakage-ci": false,
-      "feature/forecast-preview": false
+      "feature/forecast-preview": false,
+      "feature/multi-horizon-evaluation": false
     }
   },
   "buildCommand": "npm run build",

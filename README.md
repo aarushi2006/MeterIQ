@@ -19,6 +19,8 @@ The frontend talks only to the Express API. Express proxies analytics requests t
 
 [Forecast lab](FORECAST_PREVIEW.md) · No-login sample, historical comparison and test instructions.
 
+[Offline ML benchmarks](ML_BENCHMARKS.md) · Four forecast horizons, seasonal backtests and anomaly stress tests.
+
 ## Architecture
 
 | Layer | Technology | Default address |
