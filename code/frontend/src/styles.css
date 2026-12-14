@@ -69,10 +69,16 @@ img {
    ===================================================== */
 
 .app {
+  --mi-ink: #19222d;
+  --mi-sub: #526071;
+  --mi-accent: #1e509a;
+  --mi-line: #dfe4e9;
+  --mi-soft: #eaf1fb;
+  --mi-bg: #f5f6f8;
   display: flex;
   min-height: 100vh;
   width: 100%;
-  background: #f5f8fc;
+  background: var(--mi-bg);
 }
 
 .app > main {
@@ -3631,22 +3637,11 @@ button.secondary:hover {
   }
 }
 
-/* Purposeful arrival motion for operational cards; disabled for reduced motion. */
-.dashboard-kpi-grid .stat-card,
-.dashboard-analytics-grid .dashboard-panel {
-  animation: dashboardRise 520ms cubic-bezier(.16, 1, .3, 1) both;
-}
-.dashboard-kpi-grid .stat-card:nth-child(2) { animation-delay: 55ms; }
-.dashboard-kpi-grid .stat-card:nth-child(3) { animation-delay: 110ms; }
-.dashboard-kpi-grid .stat-card:nth-child(4) { animation-delay: 165ms; }
-@keyframes dashboardRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .login-dual-container, .login-dual-container::after, .dashboard-kpi-grid .stat-card, .dashboard-analytics-grid .dashboard-panel {
+  .login-dual-container, .login-dual-container::after {
     animation: none !important;
   }
 }
-
 
 .billing-manager {
   padding: 1.25rem;

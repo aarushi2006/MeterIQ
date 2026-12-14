@@ -37,6 +37,10 @@ function AppShell() {
   const { addToast } = useToast();
 
   useEffect(() => {
+    if (currentUser) window.scrollTo(0, 0);
+  }, [page, selectedMeterId, currentUser]);
+
+  useEffect(() => {
     function handlePreferences() {
       setCompactTables(getPreferences().compactTables);
     }
@@ -284,13 +288,15 @@ function AppShell() {
           page={page}
           user={currentUser}
           role={currentUser.role}
+          onOpenMeter={openMeterById}
+          isMobileOpen={isMobileMenuOpen}
           onToggleMobileMenu={() =>
             setIsMobileMenuOpen((open) => !open)
           }
         />
 
         <div
-          className={`page-content fade-in ${
+          className={`page-content ${
             compactTables ? "compact-tables" : ""
           }`}
         >

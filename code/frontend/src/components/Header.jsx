@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE_URL } from "../services/api";
 
-const pageMeta = {
-  dashboard: { title: "Operations Dashboard", desc: "Unified telemetry overview and grid operations pulse" },
-  meters: { title: "Meter Analysis", desc: "Search, select, and inspect meters" },
-  "meter-detail": { title: "Meter Diagnostic Workspace", desc: "Consumption behaviour, anomaly indicators, and load data" },
-  consumption: { title: "Consumption Analytics", desc: "Load profiles, diurnal curves, and regional comparisons" },
-  anomalies: { title: "Anomaly Detection", desc: "Statistical outliers with human-in-the-loop review" },
-  forecasting: { title: "Short-Term Load Forecasting", desc: "Backtested predictions with chronological validation" },
-  investigations: { title: "Investigation Workflow", desc: "Case tracking and verification records" },
-  reports: { title: "Reports & CSV Exports", desc: "Filter-aware data exports" },
-  "data-quality": { title: "Data Quality", desc: "Coverage, completeness, and validation indicators" },
-  "meter-health": { title: "Meter Health", desc: "Fleet coverage and data-quality status" },
-  settings: { title: "Settings", desc: "Local UI preferences and read-only model information" },
-  about: { title: "About MeterIQ", desc: "Smart Meter Decision Support System" },
+const pageNames = {
+  dashboard: "Dashboard",
+  meters: "Meter Management",
+  "meter-detail": "Meter Analysis",
+  consumption: "Consumption Analytics",
+  anomalies: "Anomalies",
+  forecasting: "Forecasting",
+  investigations: "Investigations",
+  reports: "Reports",
+  "data-quality": "Data Quality",
+  "meter-health": "Meter Health",
+  "user-management": "User Management",
+  settings: "Settings",
+  about: "About",
 };
+
+const roleNames = { admin: "Controller", supervisor: "Supervisor", analyst: "Analyst" };
 
 const HEALTH_ENDPOINT = `${API_BASE_URL}/health`;
 
-export default function Header({ page, user, role, onToggleMobileMenu }) {
+export default function Header({ page, user, role, onToggleMobileMenu, isMobileOpen, onOpenMeter }) {
   const [system, setSystem] = useState({ state: "checking", label: "Checking API…" });
   const consecutiveFailures = useRef(0);
 
@@ -41,7 +44,7 @@ export default function Header({ page, user, role, onToggleMobileMenu }) {
           const wakingMl = down.length === 1 && down[0] === "ml" && [502, 503, 504].includes(data?.ml?.status);
           setSystem({
             state: "degraded",
-            label: wakingMl ? "Waking analytics service…" : down.length ? `Degraded: ${down.join(", ")}` : "API degraded",
+            label: wakingMl ? "Starting analytics…" : down.length ? `${down.join(", ")} unavailable` : "Service disruption",
           });
         }
       } catch {
@@ -60,45 +63,66 @@ export default function Header({ page, user, role, onToggleMobileMenu }) {
     };
   }, []);
 
-  const current = pageMeta[page] || pageMeta.dashboard;
-  const displayRole = role || user?.role || "analyst";
+  function openMeter(event) {
+    event.preventDefault();
+    const field = event.currentTarget.elements.meter;
+    const id = field.value.trim().toUpperCase();
+    if (!id) {
+      field.focus();
+      return;
+    }
+    onOpenMeter(id);
+    event.currentTarget.reset();
+  }
+
+  const current = pageNames[page] || pageNames.dashboard;
+  const roleName = roleNames[role || user?.role] || "MeterIQ";
 
   return (
-    <header className="top">
-      <div className="top-left">
-        {onToggleMobileMenu && (
-          <button
-            className="mobile-menu-btn"
-            onClick={onToggleMobileMenu}
-            aria-label="Toggle navigation menu"
-          >
-            ☰
-          </button>
-        )}
-        <div>
-          <div className="breadcrumb">
-            <span className="brand-crumb">MeterIQ</span> /{" "}
-            <span className="current">{current.title}</span>
-          </div>
-          <h2>{current.title}</h2>
-          <span className="page-desc-inline">{current.desc}</span>
-        </div>
+    <header className="mi-workbar">
+      {onToggleMobileMenu && (
+        <button
+          type="button"
+          className="mi-open-menu"
+          onClick={onToggleMobileMenu}
+          aria-label="Toggle navigation menu"
+          aria-expanded={isMobileOpen}
+          aria-controls="mi-sidebar"
+          aria-haspopup="dialog"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
+      )}
+      <div className="mi-mobile-brand" role="img" aria-label="MeterIQ">
+        <img className="mi-nav-mark" src={import.meta.env.BASE_URL + "evening-mark.svg"} width="30" height="26" alt="" />
+        <strong>MeterIQ</strong>
+      </div>
+      <div className="mi-location">
+        <span>{roleName}</span>
+        <strong>{current}</strong>
       </div>
 
-      <div className="top-right">
-        <div className={`top-status system-${system.state}`}>
-          <span className={`status-dot ${system.state}`} />
-          <span className="status-text">{system.label}</span>
-          <span className="role-badge">{displayRole.toUpperCase()}</span>
-        </div>
-        <div className="top-date">
-          {new Date().toLocaleDateString("en-US", {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </div>
+      {onOpenMeter && (
+        <form role="search" className="mi-lookup" onSubmit={openMeter}>
+          <input type="search" name="meter" autoComplete="off" required aria-label="Find meter by ID"
+            placeholder="Find meter by ID" enterKeyHint="search" />
+          <button aria-label="Open meter" title="Open meter" type="submit">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round">
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+          </button>
+        </form>
+      )}
+
+      <div className="mi-system" data-service={system.state} role="status" title={system.label}>
+        <span className="mi-system-name">{system.label}</span>
+        <span className="mi-system-short" aria-hidden="true">{system.state}</span>
+      </div>
+      <div className="mi-today">
+        {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
       </div>
     </header>
   );

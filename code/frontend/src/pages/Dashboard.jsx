@@ -1,16 +1,13 @@
-
-import { useCallback, useEffect, useState } from "react";
-import CardHeader from "../components/CardHeader";
-import Stat from "../components/Stat";
+import { lazy, Suspense, useEffect, useState } from "react";
+import NetworkOverview from "../components/NetworkOverview";
+import { networkWeek, reviewRow } from "../readings/networkWeek";
 import RiskDonut from "../charts/RiskDonut";
-import RegionalRiskMap from "../components/RegionalRiskMap";
-import { ErrorState, InlineNotice, LoadingState } from "../components/StateViews";
-import {
-  anomalyService,
-  consumptionService,
-  investigationService,
-} from "../services";
+import GridConsumption, { energy, readingDate } from "../charts/GridConsumption";
+import { ErrorState, InlineNotice } from "../components/StateViews";
+import { anomalyService, consumptionService, investigationService, meterService } from "../services";
+import "./Dashboard.css";
 
+const RegionalRiskMap = lazy(() => import("../components/RegionalRiskMap"));
 const numberFormat = new Intl.NumberFormat("en-IN");
 const DASHBOARD_CACHE_KEY = "meteriq_dashboard_snapshot";
 
@@ -30,533 +27,257 @@ async function retryRequest(request, attempts = 4) {
   throw lastError;
 }
 
-function readDashboardCache() {
+const count = value => Number.isFinite(value) ? numberFormat.format(value) : "—";
+
+function Metric({ page, title, value, detail, onNavigate }) {
+  return (
+    <button className="ops-metric" onClick={() => onNavigate(page)}>
+      <span>{title}
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M3 13 13 3M4 3h9v9" />
+        </svg>
+      </span>
+      <strong>{count(value)}</strong>
+      <small>{detail}</small>
+    </button>
+  );
+}
+
+// Saved snapshots stay scoped to the signed-in account. The review list stays in memory.
+function savedOverview(owner) {
   try {
-    const cached = JSON.parse(sessionStorage.getItem(DASHBOARD_CACHE_KEY));
-    return cached?.data ? cached : null;
+    const saved = JSON.parse(sessionStorage.getItem(DASHBOARD_CACHE_KEY));
+    return owner && saved?.owner === owner && saved?.data?.summary ? saved : null;
   } catch {
     return null;
   }
 }
 
-function formatNumber(value, digits = 0) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return "—";
-  return digits ? number.toFixed(digits) : numberFormat.format(number);
+async function loadOverview() {
+  const [summary, investigations] = await Promise.allSettled([
+    retryRequest(() => anomalyService.getSummary()),
+    investigationService.getInvestigations({ status: "all", pageSize: 1 }),
+  ]);
+  if (summary.status === "rejected") throw summary.reason;
+
+  // The summary already carries region counts based on the same review thresholds.
+  const [week, leaders, anomalies] = await Promise.allSettled([
+    retryRequest(() => consumptionService.getConsumption({ range: "7D" }), 2),
+    retryRequest(() => consumptionService.getConsumptionLeaders({ range: "7D", limit: 8 }), 2),
+    retryRequest(() => anomalyService.getAnomalies({ page: 1, pageSize: 5, sort: "severity_desc" }), 2),
+  ]);
+  const unavailable = [
+    [investigations, "investigation counts"], [week, "weekly usage"],
+    [leaders, "meter rankings"], [anomalies, "anomaly records"],
+  ].filter(([result]) => result.status === "rejected").map(([, label]) => label);
+
+  return {
+    summary: summary.value, cases: investigations.value?.statusCounts,
+    week: week.value, leaders: leaders.value?.meters, anomalies: anomalies.value,
+    unavailable, fetched: new Date().toISOString(),
+  };
 }
 
-function formatKwh(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return "—";
-
-  const magnitude = Math.abs(number);
-
-  if (magnitude >= 1000) {
-    return `${formatNumber(number / 1000, 2)} MWh`;
+// Fetch the ranked list independently so a slow catalogue cannot block the charts.
+async function reviewMeters() {
+  const rows = [];
+  let page = 1;
+  while (true) {
+    const result = await meterService.getMeters({ page, pageSize: 200 });
+    if (!Array.isArray(result?.meters)) throw new Error("Meter list unavailable");
+    rows.push(...result.meters.map(reviewRow));
+    if (page >= (result.totalPages ?? 1) || !result.meters.length) return rows;
+    page++;
   }
+}
 
-  const digits = magnitude >= 100 ? 1 : magnitude >= 1 ? 2 : 4;
+function Regions({ regions = {} }) {
+  const [map, setMap] = useState(false);
+  return (
+    <section className="ops-panel">
+      <div className="ops-head">
+        <h2>Regional coverage</h2>
+        <div className="ops-choice" role="group" aria-label="Region display">
+          <button aria-pressed={!map} onClick={() => setMap(false)}>List</button>
+          <button aria-pressed={map} onClick={() => setMap(true)}>Map</button>
+        </div>
+      </div>
+      {map ? (
+        <Suspense fallback={<p>Loading map…</p>}>
+          <RegionalRiskMap regionData={regions} />
+        </Suspense>
+      ) : Object.keys(regions).length ? (
+        <ul className="ops-regions">
+          {Object.entries(regions).map(([name, region]) => (
+            <li key={name}>
+              <div><b>{name}</b><span>{count(region.meter_count)} meters</span></div>
+              <div className="ops-track" aria-hidden="true">
+                {region.meter_count > 0 && <span style={{width:`${100 * region.flagged_count / region.meter_count}%`}}/>}
+              </div>
+              <div><span>{count(region.flagged_count)} flagged</span><span>{count(region.high_risk_count)} high risk</span></div>
+            </li>
+          ))}
+        </ul>
+      ) : <p>Regional counts unavailable.</p>}
+    </section>
+  );
+}
 
-  return `${formatNumber(number, digits)} kWh`;
+function ObservationList({ anomalies, onNavigate, select }) {
+  return (
+    <section className="ops-panel">
+      <div className="ops-head">
+        <h2>Highest severity readings</h2>
+        <button className="ops-link" onClick={() => onNavigate("anomalies")}>All anomalies →</button>
+      </div>
+      {anomalies?.records?.length ? (
+        <table className="ops-events">
+          <thead><tr><th>Meter</th><th>Recorded</th><th>Severity</th><th>Risk</th></tr></thead>
+          <tbody>
+            {anomalies.records.map((record, index) => (
+              <tr key={`${record.meter_id}-${record.timestamp}-${index}`}>
+                <td><button className="ops-link" onClick={() => select(record.meter_id)}>{record.meter_id}</button></td>
+                <td>{readingDate(record.timestamp)}</td>
+                <td>{record.severity == null ? "—" : Number(record.severity).toFixed(2)}</td>
+                <td>{(record.risk_level || "—").replaceAll("_"," ").toLowerCase()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>{anomalies?.available === false ? "Reading-level details unavailable." : "No anomaly readings to display."}</p>}
+    </section>
+  );
 }
 
 export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
   const [data, setData] = useState(null);
+  const [queue, setQueue] = useState({});
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [warnings, setWarnings] = useState([]);
-  const [showingCachedData, setShowingCachedData] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setWarnings([]);
-
-    const [summary, cases] = await Promise.allSettled([
-      retryRequest(() => anomalyService.getSummary()),
-      investigationService.getInvestigations({ status: "all" }),
-    ]);
-
-    if (summary.status === "rejected") {
-      const cached = readDashboardCache();
-      if (cached) {
-        setData(cached.data);
-        setWarnings(["Live analytics are temporarily unavailable. Showing the most recently loaded dashboard data."]);
-        setShowingCachedData(true);
-        setLoading(false);
-        return;
-      }
-      setError(summary.reason.message || "Unable to load analytics. Please retry in a moment.");
-      setLoading(false);
-      return;
-    }
-
-    const nextWarnings = [];
-    // Let the summary warm the shared ML cache before loading detail widgets.
-    const [regional, consumption] = await Promise.allSettled([
-      retryRequest(() => consumptionService.getRegionalStats(), 2),
-      retryRequest(() => consumptionService.getConsumption({ range: "7D" }), 2),
-    ]);
-    const [leaders, anomalies] = await Promise.allSettled([
-      retryRequest(() => consumptionService.getConsumptionLeaders({ range: "7D", limit: 8 }), 2),
-      retryRequest(() => anomalyService.getAnomalies({ page: 1, pageSize: 5, sort: "severity_desc" }), 2),
-    ]);
-
-    if (regional.status === "rejected") {
-      nextWarnings.push(
-        `Regional analytics: ${regional.reason.message}`
-      );
-    }
-
-    if (cases.status === "rejected") {
-      nextWarnings.push(
-        `Investigations: ${cases.reason.message}`
-      );
-    }
-
-    if (consumption.status === "rejected") {
-      nextWarnings.push(
-        `Consumption analytics: ${consumption.reason.message}`
-      );
-    }
-
-    if (anomalies.status === "rejected") {
-      nextWarnings.push(
-        `Anomaly records: ${anomalies.reason.message}`
-      );
-    }
-
-    if (leaders.status === "rejected") nextWarnings.push(`Consumption leaders: ${leaders.reason.message}`);
-
-    setWarnings(nextWarnings);
-
-    const nextData = {
-      summary: summary.value,
-      regional:
-        regional.status === "fulfilled" ? regional.value : null,
-      cases:
-        cases.status === "fulfilled" ? cases.value : null,
-      consumption:
-        consumption.status === "fulfilled" ? consumption.value : null,
-      leaders: leaders.status === "fulfilled" ? leaders.value : null,
-      anomalies:
-        anomalies.status === "fulfilled" ? anomalies.value : null,
-    };
-    setData(nextData);
-    setShowingCachedData(false);
-    try {
-      sessionStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: nextData }));
-    } catch {
-      // Dashboard caching is a resilience enhancement; rendering must not depend on it.
-    }
-
-    setLoading(false);
-  }, []);
+  const [error, setError] = useState(false);
+  const owner = currentUser?.id && `${currentUser.id}:${currentUser.role}`;
+  const refresh = () => setRevision(n => n + 1);
+  const select = meter_id => onSelectMeter({ meter_id });
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    setLoading(true);
+    setError(false);
+    loadOverview().then(result => {
+      if (!active) return;
+      setData(result);
+      setQueue({});
+      reviewMeters().then(meters => {
+        if (active) setQueue({ meters });
+      }).catch(() => {
+        if (active) setQueue({ failed: true });
+      });
+      if (owner) {
+        try {
+          sessionStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ owner, data: result }));
+        } catch {
+          // The dashboard also works with browser storage disabled.
+        }
+      }
+    }).catch(() => {
+      if (!active) return;
+      setData(previous => previous ?? savedOverview(owner)?.data);
+      setQueue({ failed: true });
+      setError(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [revision, owner]);
 
-  if (loading) {
-    return (
-      <LoadingState label="Loading dashboard metrics from the MeterIQ API…" />
-    );
-  }
+  if (!data && loading) return <div className="ops-loading" role="status">Loading meter readings and investigations…</div>;
+  if (!data) return <ErrorState title="Dashboard unavailable" message="MeterIQ could not load your readings." onRetry={refresh} />;
 
-  if (error) {
-    return (
-      <ErrorState
-        title="Dashboard unavailable"
-        message={error}
-        onRetry={load}
-      />
-    );
-  }
-
-  const summary = data.summary;
-
-  const activeInvestigations =
-    (data.cases?.statusCounts?.OPEN || 0) +
-    (data.cases?.statusCounts?.["IN PROGRESS"] || 0);
-
-  const totalCases =
-    data.cases?.statusCounts?.total ??
-    data.cases?.total ??
-    0;
-
-  const consumptionSummary = data.consumption?.summary;
-
-  const highRiskMeters =
-    summary.riskDistribution?.high ??
-    summary.highRiskMeters ??
-    0;
-
-  const reviewMeters =
-    summary.riskDistribution?.review ??
-    summary.reviewMeters ??
-    0;
-
-  const normalMeters =
-    summary.riskDistribution?.normal ??
-    summary.normalMeters ??
-    0;
-
-  const totalMeters =
-    summary.totalMeters ??
-    0;
-
-  // Flagged meters = High Risk + Review.
-  // Fall back to the API value if risk distribution is unavailable.
-  const hasRiskDistribution =
-    summary.riskDistribution != null &&
-    (
-      summary.riskDistribution.high != null ||
-      summary.riskDistribution.review != null
-    );
-
-  const flaggedMeters = hasRiskDistribution
-    ? Number(highRiskMeters) + Number(reviewMeters)
-    : Number(summary.flaggedMeters ?? 0);
-
-  const flaggedRate =
-    Number(totalMeters) > 0
-      ? (flaggedMeters / Number(totalMeters)) * 100
-      : 0;
+  const { summary, cases, leaders, week, anomalies } = data;
+  const high = summary.riskDistribution?.high ?? summary.highRiskMeters;
+  const review = summary.riskDistribution?.review ?? summary.reviewMeters;
+  const normal = summary.riskDistribution?.normal ?? summary.normalMeters;
+  const flagged = high != null && review != null ? high + review : summary.flaggedMeters;
+  const open = cases?.OPEN != null && cases["IN PROGRESS"] != null
+    ? cases.OPEN + cases["IN PROGRESS"] : null;
+  const peak = Math.max(0, ...(leaders ?? []).map(m => m.consumption));
+  const reasons = summary.topReasons ?? [];
+  const analyst = currentUser?.role === "analyst";
 
   return (
-    <div className="dashboard-page">
-      <div className="top">
-        <div>
-          <div className="breadcrumb">
-            MeterIQ / Operations Dashboard
-          </div>
-
-          <h2>{currentUser?.role === "analyst" ? "My Investigation Dashboard" : "Operations Dashboard"}</h2>
-
-          <p className="dashboard-subtitle">
-            {currentUser?.role === "analyst"
-              ? "Your assigned investigation workload alongside current meter analytics."
-              : "Operational meter analytics and current investigation workload."}
-          </p>
+    <div className="ops" aria-busy={loading}>
+      {error && <InlineNotice tone="warning" title="Showing saved readings">The dashboard could not refresh. Try again when the service reconnects.</InlineNotice>}
+      {!!data.unavailable.length && <InlineNotice tone="warning" title="Partial results">
+        Could not load {data.unavailable.join(", ")}. Use Refresh to try again.
+      </InlineNotice>}
+      <NetworkOverview key={data.fetched} days={networkWeek(week)} meters={queue.meters}
+        failed={queue.failed} onSelect={meter => select(meter.id)} analyst={analyst}
+        toolbar={<button className="nw-refresh" onClick={refresh} disabled={loading} title="Refresh dashboard">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 4v6h-6M4 20v-6h6M20 10a8.4 8.4 0 0 0-15-3M4 14a8.4 8.4 0 0 0 15 3"/>
+          </svg>
+          <span>{loading ? "Refreshing…" : "Refresh"}</span>
+        </button>} />
+      <section className="ops-overview">
+        <div className="ops-head">
+          <h2>Network totals</h2>
+          <span className="ops-sync" aria-live="polite">{error ? "Saved" : "Updated"} <time dateTime={data.fetched}>
+            {new Date(data.fetched).toLocaleString("en-IN", {dateStyle:"medium", timeStyle:"short"})}
+          </time></span>
         </div>
-
-        <div className="top-right">
-          <div className="top-status">
-            <span className="status-dot online" />
-            Dashboard refreshed{" "}
-            {new Date().toLocaleTimeString("en-IN")}
-          </div>
+        <div className="ops-metrics">
+          <Metric page="meters" title="Total meters" value={summary.totalMeters}
+            detail={summary.regions ? `${Object.keys(summary.regions).length} ${Object.keys(summary.regions).length === 1 ? "region" : "regions"}` : "View all meters"} onNavigate={onNavigate} />
+          <Metric page="anomalies" title="Flagged meters" value={flagged}
+            detail={high != null ? `${count(high)} high risk` : "Review flags"} onNavigate={onNavigate} />
+          <Metric page="investigations" title={analyst ? "My active cases" : "Active cases"} value={open}
+            detail={open != null ? `${count(cases["SUBMITTED FOR REVIEW"])} awaiting review` : "Counts unavailable"} onNavigate={onNavigate} />
+          <Metric page="data-quality" title="Quality flags" value={summary.totalDataQualityFlags}
+            detail="Review data quality" onNavigate={onNavigate} />
         </div>
+      </section>
+      <div className="ops-columns">
+        <GridConsumption key={data.fetched} week={week} totalMeters={summary.totalMeters} onExplore={() => onNavigate("consumption")} />
+        <section className="ops-panel ops-distribution">
+          <h2>Meter risk</h2>
+          <RiskDonut high={high} medium={review} low={normal} />
+          <details>
+            <summary>How risk is calculated</summary>
+            <p>A meter needs review when at least 5% of its readings are high risk. At 10% it enters the high-risk group. Flags require investigation and do not establish theft.</p>
+          </details>
+        </section>
       </div>
-
-      {warnings.length > 0 && (
-        <InlineNotice
-          tone="warning"
-          title="Some widgets are unavailable"
-        >
-          <ul className="notice-list">
-            {warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </InlineNotice>
-      )}
-
-      {showingCachedData && (
-        <InlineNotice tone="info" title="Showing saved dashboard data">
-          The live analytics service is reconnecting. Use Refresh or return shortly for the latest values.
-        </InlineNotice>
-      )}
-
-      <section className="dashboard-section-heading">
-        <div>
-          <div className="breadcrumb">
-            Analytics / Overview
+      <div className="ops-columns">
+        <ObservationList anomalies={anomalies} onNavigate={onNavigate} select={select} />
+        <Regions regions={summary.regions} />
+      </div>
+      <div className="ops-columns ops-even">
+        <section className="ops-panel">
+          <div className="ops-head">
+            <h2>Highest usage</h2>
+            <button className="ops-link" onClick={() => onNavigate("meters")}>All meters →</button>
           </div>
-
-          <h2>Grid-Wide Overview</h2>
-        </div>
-
-        <button
-          className="dashboard-view-button"
-          onClick={() => onNavigate?.("meters")}
-        >
-          View All Meters{" "}
-          <span aria-hidden="true">→</span>
-        </button>
-      </section>
-
-      <section className="kpi-grid-4 dashboard-kpi-grid">
-        <Stat
-          label="Total Meters"
-          value={formatNumber(totalMeters)}
-          icon="📡"
-          trend={`${formatNumber(
-            regionalMeterCount(data.regional)
-          )} in regional analytics`}
-        />
-
-        <Stat
-          label="Meters Requiring Review"
-          value={formatNumber(flaggedMeters)}
-          icon="⚠️"
-          trend={`${formatNumber(flaggedRate, 2)}% of fleet`}
-          color="danger"
-        />
-
-        <Stat
-          label="High-Risk Meters"
-          value={formatNumber(highRiskMeters)}
-          icon="🚨"
-          trend={`${formatNumber(reviewMeters)} under review`}
-          color="danger"
-        />
-
-        <Stat
-          label="Active Investigations"
-          value={formatNumber(activeInvestigations)}
-          icon="📁"
-          trend={`${formatNumber(totalCases)} total cases`}
-        />
-
-        <Stat
-          label="Consumption (7D)"
-          value={
-            consumptionSummary
-              ? formatKwh(consumptionSummary.total_consumption)
-              : "—"
-          }
-          icon="⚡"
-          trend={
-            consumptionSummary
-              ? `Peak ${formatKwh(
-                  consumptionSummary.peak_consumption
-                )} at ${formatDateTime(
-                  consumptionSummary.peak_timestamp
-                )}`
-              : "Consumption analytics unavailable"
-          }
-        />
-
-        <Stat
-          label="Anomaly Observations"
-          value={formatNumber(summary.totalAnomalyObservations)}
-          icon="📊"
-          trend={`${formatNumber(
-            summary.totalObservations
-          )} scored observations`}
-        />
-
-        <Stat
-          label="Average Anomaly Rate"
-          value={`${formatNumber(
-            (summary.averageAnomalyRate || 0) * 100,
-            2
-          )}%`}
-          icon="📈"
-          trend="Average across monitored meters"
-        />
-
-        <Stat
-          label="Data-Quality Flags"
-          value={formatNumber(summary.totalDataQualityFlags)}
-          icon="🧪"
-          trend={`${formatNumber(normalMeters)} meters classified as normal`}
-        />
-      </section>
-
-      <section className="dashboard-analytics-grid">
-        <article className="card dashboard-panel dashboard-risk-panel">
-          <CardHeader
-            title="Risk Distribution"
-            text="Meter-level classification from the anomaly summary artifact"
-          />
-
-          <div className="dashboard-donut-wrapper">
-            <RiskDonut
-              high={highRiskMeters}
-              medium={reviewMeters}
-              low={normalMeters}
-            />
-          </div>
-
-          <p className="panel-footnote">
-            Classification rule: meters with ≥10% high-risk
-            observations are HIGH_RISK, ≥5% REVIEW, otherwise
-            NORMAL. A flag is not a theft confirmation.
-          </p>
-        </article>
-
-        <article className="card dashboard-panel dashboard-region-panel">
-          <CardHeader
-            title="Regional Operations Map"
-            text="Mathura and Bareilly meter coverage with live risk indicators"
-          />
-
-          {data.regional?.regions ? (
-            <RegionalRiskMap
-              regionData={data.regional.regions}
-            />
-          ) : (
-            <p className="empty-table-cell">
-              Regional analytics are currently unavailable.
-            </p>
-          )}
-        </article>
-      </section>
-
-      <section className="grid2">
-        <article className="card">
-          <CardHeader title="Highest measured consumption" text="Top meters by recorded consumption over the latest seven days" right={<button className="link-button" onClick={() => onNavigate?.("meters")}>Review meters →</button>} />
-          {data.leaders?.meters?.length ? (
-            <ol className="indicator-list consumption-leaders-list">
-              {data.leaders.meters.map((meter) => (
-                <li key={meter.meter_id}>
-                  <button className="meter-link-btn" onClick={() => onSelectMeter?.({ meter_id: meter.meter_id })}>{meter.meter_id}</button>
-                  <span>{meter.region}</span>
-                  <strong>{formatKwh(meter.consumption)}</strong>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="empty-table-cell">No measured consumption ranking is available.</p>}
-        </article>
-        <article className="card">
-          <CardHeader
-            title="Top Indicators"
-            text="Most frequent model explanations across flagged observations"
-          />
-
-          {Array.isArray(summary.topReasons) &&
-          summary.topReasons.length > 0 ? (
-            <ol className="indicator-list">
-              {summary.topReasons.map((item) => (
-                <li key={item.reason}>
-                  <span>{item.reason}</span>
-                  <strong>
-                    {formatNumber(item.meters)} meters
-                  </strong>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="empty-table-cell">
-              No indicator summary available.
-            </p>
-          )}
-        </article>
-
-        <article className="card">
-          <CardHeader
-            title="Recent Anomaly Records"
-            text="Historical observation-level records from the anomaly artifact"
-            right={
-              <button
-                className="link-button"
-                onClick={() => onNavigate?.("anomalies")}
-              >
-                View all →
-              </button>
-            }
-          />
-
-          {data.anomalies &&
-          data.anomalies.available === false ? (
-            <InlineNotice
-              tone="warning"
-              title="Observation artifact unavailable"
-            >
-              {data.anomalies.message}
-            </InlineNotice>
-          ) : data.anomalies?.records?.length ? (
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Timestamp</th>
-                    <th>Meter</th>
-                    <th>Severity</th>
-                    <th>Risk</th>
-                    <th></th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {data.anomalies.records.map((record, index) => (
-                    <tr
-                      key={`${record.meter_id}-${record.timestamp}-${index}`}
-                    >
-                      <td>{formatDateTime(record.timestamp)}</td>
-
-                      <td>
-                        <button
-                          className="meter-link-btn"
-                          onClick={() =>
-                            onSelectMeter?.({
-                              meter_id: record.meter_id,
-                            })
-                          }
-                        >
-                          {record.meter_id}
-                        </button>
-                      </td>
-
-                      <td>
-                        {formatNumber(record.severity, 2)}
-                      </td>
-
-                      <td>{record.risk_level}</td>
-
-                      <td>
-                        <button
-                          className="link-button"
-                          onClick={() =>
-                            onSelectMeter?.({
-                              meter_id: record.meter_id,
-                            })
-                          }
-                        >
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="empty-table-cell">
-              No anomaly records are available.
-            </p>
-          )}
-        </article>
-      </section>
+          <p>Latest seven days of recorded consumption</p>
+          {leaders?.length ? <ol className="ops-ranking">
+            {leaders.map(m => <li key={m.meter_id}>
+              <button className="ops-link" onClick={() => select(m.meter_id)}>{m.meter_id}</button>
+              <span>{m.region}</span>
+              <div className="ops-track" aria-hidden="true"><span style={{width:peak ? `${100 * m.consumption / peak}%` : 0}} /></div>
+              <b>{energy(m.consumption)}</b>
+            </li>)}
+          </ol> : <p>No meter rankings available.</p>}
+        </section>
+        <section className="ops-panel">
+          <h2>Common anomaly indicators</h2>
+          <p>{count(summary.totalAnomalyObservations)} flagged readings out of {count(summary.totalObservations)}.
+            {summary.averageAnomalyRate != null && ` Average per meter ${(summary.averageAnomalyRate * 100).toFixed(2)}%.`}</p>
+          {reasons.length ? <ol className="ops-reasons">
+            {reasons.map(item => <li key={item.reason}>
+              <span>{item.reason}</span><b>{count(item.meters)} meters</b>
+            </li>)}
+          </ol> : <p>No indicators available.</p>}
+        </section>
+      </div>
     </div>
   );
-}
-
-function regionalMeterCount(regional) {
-  if (!regional?.regions) return 0;
-
-  return Object.values(regional.regions).reduce(
-    (sum, region) =>
-      sum + (Number(region.meter_count) || 0),
-    0
-  );
-}
-
-function formatDateTime(value) {
-  if (!value) return "—";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return String(value);
-  }
-
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
