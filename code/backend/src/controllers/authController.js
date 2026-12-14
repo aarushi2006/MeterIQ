@@ -198,7 +198,10 @@ exports.updateUser = async (req, res) => {
         });
       }
 
-      user.role = role;
+      if (user.role !== role) {
+        user.role = role;
+        user.$inc("sessionVersion", 1);
+      }
     }
 
     if (isActive !== undefined) {

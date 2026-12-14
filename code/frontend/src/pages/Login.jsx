@@ -1,9 +1,6 @@
-import { lazy, Suspense, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import SignIn from "./SignIn";
 import "./Landing.css";
-
-const UtilityPreview = lazy(() => import("./UtilityPreview"));
-const utilitySections = new Set(["#workspace", "#capabilities", "#evidence", "#after-meter-list"]);
 
 const shortcuts = [
   {
@@ -65,20 +62,14 @@ function CustomerHome({ hash }) {
               MeterIQ
             </a>
             <nav aria-label="Portal navigation">
-              <a href="#login-email" className="mi-signin">Sign in <span aria-hidden="true">↗</span></a>
+              <a href={baseUrl + "sign-in"} className="mi-signin">Sign in <span aria-hidden="true">↗</span></a>
             </nav>
           </header>
           <div className="mi-intro">
-            <div className="mi-tag">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3Z"/>
-              </svg>
-              Customer portal
-            </div>
             <h1>Power <em>after dark.</em></h1>
             <p>Check your electricity use, compare monthly bills and download payment receipts.</p>
             <div className="mi-actions">
-              <a href="#login-email">View my bills <span aria-hidden="true">→</span></a>
+              <a href={baseUrl + "sign-in"}>View my bills <span aria-hidden="true">→</span></a>
               <a href="#guide">Bill guide <span aria-hidden="true">↓</span></a>
             </div>
           </div>
@@ -118,8 +109,8 @@ function CustomerHome({ hash }) {
 export default function Login({ onLogin }) {
   const [hash, setHash] = useState(() => window.location.hash);
   const shortcut = shortcuts.find(item => hash === "#login-" + item.id);
-  const signingIn = Boolean(shortcut) || hash === "#login-email" || hash === "#switch-account";
-  const utilities = utilitySections.has(hash);
+  const signingIn = window.location.pathname.replace(/\/$/, "") === import.meta.env.BASE_URL + "sign-in"
+    || Boolean(shortcut) || hash === "#login-email" || hash === "#switch-account";
 
   useLayoutEffect(() => {
     const followHash = () => setHash(window.location.hash);
@@ -130,21 +121,13 @@ export default function Login({ onLogin }) {
   useLayoutEffect(() => {
     const previous = document.title;
     if (signingIn) document.title = "Sign in | MeterIQ";
-    if (utilities) document.title = "Controller preview | MeterIQ";
     return () => { document.title = previous; };
-  }, [signingIn, utilities]);
+  }, [signingIn]);
 
   if (signingIn) {
     return (
       <SignIn key={hash} shortcut={shortcut} switchingAccount={hash === "#switch-account"}
         onLogin={user => onLogin(user, shortcut?.id)} />
-    );
-  }
-  if (utilities) {
-    return (
-      <Suspense fallback={<p role="status">Loading utility preview…</p>}>
-        <UtilityPreview hash={hash} />
-      </Suspense>
     );
   }
   return <CustomerHome hash={hash} />;

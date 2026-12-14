@@ -25,6 +25,7 @@ const request = require("supertest");
 const { expect } = require("chai");
 const app = require("../src/app");
 const User = require("../src/models/User");
+const mlService = require("../src/services/mlService");
 
 describe("MeterIQ Authentication and User Management API", function () {
   let admin;
@@ -96,6 +97,46 @@ describe("MeterIQ Authentication and User Management API", function () {
       });
 
     expect(response.status).to.equal(403);
+  });
+
+  it("allows only Controllers and Analysts to load network readings", async function () {
+    const originalFetch = mlService.fetchFromML;
+    const calls = [];
+    const readings = { points: [{ consumption: 2.5 }] };
+    mlService.fetchFromML = async endpoint => {
+      calls.push(endpoint);
+      return readings;
+    };
+
+    try {
+      const path = "/meters/TEST-1/consumption";
+      for (const route of [
+        path, "/meters", "/meters/TEST-1", "/meters/health", "/meters/pipeline/status",
+        "/analytics/consumption", "/analytics/consumption-leaders", "/analytics/diurnal",
+        "/analytics/regional", "/analytics/data-quality", "/anomalies", "/anomalies/summary",
+        "/anomalies/status", "/anomalies/meters/TEST-1", "/forecast/meta", "/forecast?meterId=TEST-1",
+        "/forecast/meters/TEST-1", "/reports/summary", "/reports/meters.csv",
+        "/reports/anomalies.csv", "/reports/regional.csv", "/reports/investigations.csv",
+      ]) {
+        await request(app).get("/api" + route).expect(401);
+        await request(app).get("/api" + route).set("Authorization", `Bearer ${supervisorToken}`).expect(403);
+      }
+      expect(calls).to.be.empty;
+      for (const token of [adminToken, analystToken]) {
+        await request(app).get("/api" + path).set("Authorization", `Bearer ${token}`)
+          .expect("Cache-Control", "no-store").expect(200, readings);
+      }
+      expect(calls).to.deep.equal([path, path]);
+    } finally {
+      mlService.fetchFromML = originalFetch;
+    }
+  });
+
+  it("keeps supervisor case management separate from network records", async function () {
+    const auth = `Bearer ${supervisorToken}`;
+    await request(app).get("/api/investigations").set("Authorization", auth).expect(200);
+    await request(app).get("/api/investigations/analysts").set("Authorization", auth).expect(200);
+    await request(app).get("/api/meters").set("Authorization", auth).expect(403);
   });
 
   it("should allow Controller to view all users", async function () {
@@ -196,6 +237,16 @@ describe("MeterIQ Authentication and User Management API", function () {
 
     const updatedUser = await User.findById(analyst._id);
     expect(updatedUser.role).to.equal("supervisor");
+    await request(app).get("/api/meters").set("Authorization", `Bearer ${analystToken}`).expect(401);
+    const updatedToken = await login(analyst.email);
+    await request(app).get("/api/meters").set("Authorization", `Bearer ${updatedToken}`).expect(403);
+    await request(app).get("/api/investigations").set("Authorization", `Bearer ${updatedToken}`).expect(200);
+  });
+
+  it("keeps the current session valid when the role stays the same", async function () {
+    await request(app).patch(`/api/auth/users/${analyst._id}`)
+      .set("Authorization", `Bearer ${adminToken}`).send({ role: "analyst" }).expect(200);
+    await request(app).get("/api/auth/me").set("Authorization", `Bearer ${analystToken}`).expect(200);
   });
 
   it("should allow Controller to deactivate a user", async function () {

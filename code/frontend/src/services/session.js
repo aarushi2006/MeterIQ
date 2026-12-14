@@ -1,5 +1,6 @@
 const SESSION_KEY = "meteriq_session";
 const LEGACY_KEY = "meteriq_user_session";
+export const DASHBOARD_CACHE_KEY = "meteriq_dashboard_snapshot";
 
 export function getSession() {
   for (const storage of [localStorage, sessionStorage]) {
@@ -44,6 +45,7 @@ export function updateSessionUser(user) {
 }
 
 export function clearSession() {
+  sessionStorage.removeItem(DASHBOARD_CACHE_KEY);
   for (const storage of [localStorage, sessionStorage]) {
     storage.removeItem(SESSION_KEY);
     storage.removeItem(LEGACY_KEY);

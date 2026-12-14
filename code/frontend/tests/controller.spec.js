@@ -79,7 +79,8 @@ async function openWorkspace(page, { comparison = false, role = "admin", credent
     await page.getByLabel("Password", { exact: true }).fill(credentials.password);
     await page.getByRole("button", { name: "Sign in to portal" }).click();
   }
-  const heading = role === "analyst" ? "Investigation overview" : "Consumption overview";
+  const heading = role === "supervisor" ? "Investigation Management" :
+    role === "analyst" ? "Investigation overview" : "Consumption overview";
   await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   return fixture;
 }
@@ -93,6 +94,41 @@ test("shared sign-in takes staff directly to city meter records", async ({ page 
   await expect(records.getByRole("button", { name: /BR35.*Bareilly/ })).toBeVisible();
   await expect(records.getByRole("button", { name: /MH01.*Mathura/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "My electricity bills" })).toHaveCount(0);
+});
+
+test("supervisors can manage cases without loading network records", async ({ page, isMobile }) => {
+  const requests = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/(meters|anomalies|analytics|forecast|reports)/.test(path)) requests.push(path);
+  });
+  await openWorkspace(page, {role:"supervisor"});
+  await expect(page.getByRole("button", {name:/New investigation/})).toBeVisible();
+  await expect(page.locator(".nw, .mi-lookup")).toHaveCount(0);
+  if (isMobile) await page.getByRole("button", {name:"Toggle navigation menu"}).tap();
+  await expect(page.getByRole("button", {name:"Investigations", exact:true})).toBeVisible();
+  await expect(page.getByRole("button", {name:/Dashboard|Meter Management|Reports/})).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+test("a denied refresh never falls back to saved readings", async ({page}) => {
+  await openWorkspace(page);
+  await expect(page.locator(".nw-totals strong")).toBeVisible();
+  await page.route("**/anomalies/summary", route => route.fulfill({status:403, json:{message:"Access denied"}}));
+  await page.getByRole("button", {name:"Refresh", exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("Dashboard unavailable");
+  await expect(page.locator(".nw, .nw-list")).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("meteriq_dashboard_snapshot"))).toBeNull();
+});
+
+test("switching accounts clears the network snapshot", async ({page,isMobile}) => {
+  await openWorkspace(page);
+  await expect(page.locator(".nw-totals strong")).toBeVisible();
+  expect(await page.evaluate(() => !!sessionStorage.getItem("meteriq_dashboard_snapshot"))).toBe(true);
+  if (isMobile) await page.getByRole("button", {name:"Toggle navigation menu"}).tap();
+  await page.getByRole("button", {name:"Switch account"}).click();
+  await expect(page.getByRole("heading", {name:"Sign in to another account"})).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("meteriq_dashboard_snapshot"))).toBeNull();
 });
 
 test("grid overview separates review counts, historical coverage and consumption ranges", async ({ page }) => {

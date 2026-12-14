@@ -1,9 +1,5 @@
-.nw-preview {
-  background:#f5f6f8;
-  padding-bottom:36px;
-  border-bottom:1px solid #dfe4e9;
-}
-.nw, .nw-preview {
+.nw {
+  container-type:inline-size;
   --nw-line:#dfe4e9;
   --nw-blue:#1e509a;
   --nw-dim:#526071;
@@ -12,26 +8,15 @@
   font-variant-numeric:tabular-nums;
   min-width:0;
 }
-.nw {container-type:inline-size}
-.nw-frame {width:min(89.5%,1510px);margin-inline:auto}
-.nw-preview a {color:inherit;text-decoration:none}
-.nw-preview .nw-notes a,.nw-preview a:hover {text-decoration:underline;text-underline-offset:4px}
-.nw-top {background:white;border-bottom:1px solid var(--nw-line)}
-.nw-top .nw-row {min-height:68px;padding-block:8px}
-.nw-brand,.nw-brand a {display:flex;align-items:center;gap:24px}
-.nw-brand a {font-size:25px;gap:10px;font-weight:630;letter-spacing:-1px}
-.nw-brand img {filter:brightness(0) saturate(100%) invert(13%) sepia(8%) saturate(1665%) hue-rotate(173deg)}
-.nw-brand span {font-size:14px;border-left:1px solid var(--nw-line);padding-left:23px;color:var(--nw-dim)}
-.nw-preview button,.nw button {font:inherit;background:none;border:0;padding:0;color:inherit}
-.nw-preview :focus-visible,.nw :focus-visible {outline:3px solid #1e63bc;outline-offset:3px}
-.nw-preview button:hover,.nw button:hover {color:var(--nw-blue);text-decoration:underline;text-underline-offset:4px}
-.nw .nw-controls,.nw-preview .nw-controls,.nw-row,.nw-summary,.nw-pills,.nw-ramp,.nw-legend,.nw-notes {
+.nw button {font:inherit;background:none;border:0;padding:0;color:inherit}
+.nw :focus-visible {outline:3px solid #1e63bc;outline-offset:3px}
+.nw button:hover {color:var(--nw-blue);text-decoration:underline;text-underline-offset:4px}
+.nw .nw-controls,.nw-row,.nw-summary,.nw-pills,.nw-ramp,.nw-legend {
   display:flex;align-items:center;flex-wrap:wrap;gap:10px;
 }
-.nw-row,.nw-summary,.nw-notes {justify-content:space-between}
-.nw .nw-controls,.nw-preview .nw-controls {gap:12px}
-.nw-top .nw-controls {gap:22px;font-size:14px;font-weight:530}
-.nw select,.nw input[type=search],.nw-preview .nw-back,.nw button.nw-refresh {
+.nw-row,.nw-summary {justify-content:space-between}
+.nw .nw-controls {gap:12px}
+.nw select,.nw input[type=search],.nw button.nw-refresh {
   border:1px solid #d5dce3;
   box-shadow:0 1px 2px #04182b06;
   border-radius:6px;
@@ -47,8 +32,7 @@
 .nw button.nw-refresh {display:flex;align-items:center;gap:7px}
 .nw button.nw-refresh:hover {background:#f5f8fd;color:var(--nw-blue)}
 .nw-summary {gap:14px;padding-bottom:24px}
-.nw-preview .nw-summary {padding-top:28px}
-.nw .nw-summary :is(h1,h2),.nw-preview dialog h2 {
+.nw .nw-summary :is(h1,h2) {
   font-size:clamp(25px,2.2vw,36px);
   line-height:1.14;
   letter-spacing:-.035em;
@@ -141,10 +125,6 @@
 .nw-list button:focus-visible {outline-offset:-3px}
 .nw-queue .nw-foot {font-size:12px;color:var(--nw-dim);margin:0;padding-block:16px}
 .nw-list>p {padding:22px}
-.nw-notes {font-size:13px;gap:20px;color:var(--nw-dim);margin-top:22px}
-.nw-preview dialog {border:none;background:white;color:#19222d;border-radius:14px;width:min(500px,92vw);padding:28px;max-height:90svh}
-.nw-preview dialog::backdrop {background:#04122188}
-.nw-preview dialog p {margin:15px 0 0;line-height:1.58}
 @container (max-width:1020px) {
   .nw-layout {gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(315px,1fr)}
   .nw-usage .nw-panel {padding:17px}
@@ -181,25 +161,4 @@
   .nw-pills button {padding-inline:8px}
   .nw-selected span {display:block}
   .nw-selected span + span::before {content:none}
-}
-@media (max-width:1020px) {
-  .nw-frame {width:93%}
-}
-@media (max-width:830px) {
-  .nw-brand span {display:none}
-}
-@media (max-width:660px) {
-  .nw-frame {width:90%}
-  .nw-preview .nw-summary {padding-top:21px}
-  .nw-top .nw-row {min-height:58px}
-  .nw-top .nw-controls {gap:10px;font-size:13px}
-  .nw-brand a {font-size:22px;gap:6px}
-  .nw-brand img {width:30px}
-  .nw-preview .nw-back {padding:8px 9px;font-size:13px;min-height:38px}
-  .nw-notes {align-items:start;flex-direction:column;gap:10px}
-}
-@media (max-width:370px) {
-  .nw-brand img {display:none}
-  .nw-brand a {font-size:20px}
-  .nw-top .nw-controls {gap:8px}
 }
