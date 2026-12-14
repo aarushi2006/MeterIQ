@@ -27,6 +27,7 @@
 .customer-billing .customer-billing-header h1 {font-size:clamp(28px,3vw,36px);letter-spacing:-.04em;margin:0 0 5px}
 .customer-billing-header p,.portal-body>p:last-child {color:var(--text-secondary);margin:0}
 .customer-billing :focus-visible {outline:3px solid #174bcc;outline-offset:3px}
+.bill-history-panel h2 {scroll-margin-top:28px}
 .balance-panel a:focus-visible {outline-color:#ffcb77}
 .customer-billing button {min-height:42px;transition:none}
 .customer-billing-account-actions {display:flex;flex-wrap:wrap;gap:8px}

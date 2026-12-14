@@ -15,12 +15,12 @@
 .mi-width a:hover {text-decoration:underline;text-underline-offset:5px}
 .mi-width :focus-visible {outline:3px solid #2177d9;outline-offset:4px}
 .mi-width {width:min(89.5%,1510px);margin-inline:auto}
-.mi-line,.mi-word,.mi-line nav,.mi-actions,.mi-pair,.mi-check,.mi-submit {display:flex;align-items:center}
-.mi-line,.mi-pair {justify-content:space-between}
-.mi-line {min-height:86px;border-bottom:1px solid #ffffff42;font-size:14px;font-weight:530}
+.mi-line,.mi-word,.mi-line nav,.mi-actions {display:flex;align-items:center}
+.mi-line {justify-content:space-between;min-height:86px;border-bottom:1px solid #ffffff42;font-size:14px;font-weight:530}
 .mi-word {gap:10px;font-size:25px;font-weight:630;letter-spacing:-1px;white-space:nowrap}
 .mi-width a.mi-word:hover {text-decoration:none;opacity:.88}
 .mi-line nav {gap:36px}
+.mi-line nav a {display:inline-flex;align-items:center;min-height:44px}
 .mi-signin {display:inline-flex;align-items:center;gap:19px;padding:11px 18px;border-radius:6px;border:1px solid #ffffff8f;background:#0a182941}
 
 .mi-overview {
@@ -40,7 +40,7 @@
 .mi-overview :focus-visible {outline-color:var(--gold)}
 .mi-intro {margin-block:auto;padding:clamp(66px,9vh,144px) 0 55px}
 .mi-tag {display:flex;align-items:center;gap:10px;letter-spacing:.115em;font-size:11px;text-transform:uppercase;font-weight:600}
-.mi-tag svg {width:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+.mi-tag svg {width:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round}
 .mi-intro h1 {
   display:flex;
   flex-wrap:wrap;
@@ -60,8 +60,38 @@
 .mi-actions a:first-child span {font-size:19px;line-height:1}
 .mi-actions a+a {text-shadow:0 1px 3px #06142b}
 
-.mi-timeplot {
+.mi-billing-links {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
   border-top:1px solid #ffffff52;
+  padding:clamp(24px,4.4vh,58px) 0;
+}
+.mi-billing-links a {
+  display:flex;
+  align-items:center;
+  gap:clamp(12px,1.2vw,24px);
+  padding:5px clamp(16px,3.4vw,56px);
+  font-weight:560;
+  letter-spacing:-.02em;
+  font-size:clamp(17px,1.42vw,24px);
+}
+.mi-billing-links a+a {border-left:1px solid #ffffff45}
+.mi-billing-links a:first-child {padding-left:0}
+.mi-billing-links a:last-child {padding-right:0}
+.mi-billing-links svg {
+  width:clamp(24px,2vw,34px);
+  flex:none;
+  stroke:var(--gold);
+  stroke-width:1.55;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  fill:none;
+}
+.mi-billing-links small {display:block;margin-top:4px;font-size:14px;font-weight:400;letter-spacing:0;color:#e1e8f1}
+.mi-billing-links a span:last-child {margin-left:auto;font-weight:400}
+.mi-billing-links a:hover {color:#ffe1ad;text-decoration:none}
+.mi-example-chart {color:#fff;background:#101f33}
+.mi-timeplot {
   display:grid;
   grid-template-columns:24% 1fr;
   align-items:center;
@@ -83,55 +113,6 @@
 .mi-home #workspace {background:var(--paper)}
 .mi-home #workspace:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 
-.mi-access {
-  width:100%;
-  max-width:455px;
-  justify-self:end;
-  padding:clamp(24px,2.6vw,36px);
-  border:1px solid #ffffff38;
-  border-radius:12px;
-  background:#102139;
-  box-shadow:0 12px 28px #10213917;
-  color:#fff;
-  color-scheme:dark;
-  line-height:1.55;
-}
-.mi-access h2 {font-size:clamp(25px,2.2vw,31px);line-height:1.2;letter-spacing:-.035em}
-.mi-access p {color:#d6dfea;font-size:15px;margin:6px 0 22px}
-.mi-access label {font-size:14px;font-weight:550;display:block}
-.mi-field {position:relative;margin-top:6px;color:#c0d2e7}
-.mi-field + label {margin-top:16px}
-.mi-field svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.mi-field > svg {position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none}
-.mi-field input {
-  width:100%;
-  height:50px;
-  padding:0 14px 0 43px;
-  border:1px solid #869bb9;
-  border-radius:9px;
-  color:white;
-  background:#08182b;
-  font-size:16px;
-  scroll-margin-top:min(175px,23vh);
-}
-.mi-field input::placeholder {color:#b2c5df;opacity:1}
-.mi-field input:autofill {box-shadow:0 0 0 100px #08182b inset;-webkit-text-fill-color:white}
-.mi-access .mi-pass input {padding-right:50px}
-.mi-access :focus-visible {outline:3px solid var(--gold);outline-offset:3px}
-.mi-access button[type=button] {background:transparent;border:0;padding:0;font-size:14px;font-weight:600;color:#ffe5b7;min-height:44px}
-.mi-pass button {position:absolute;right:4px;width:44px;top:3px;display:grid;place-items:center;border-radius:7px}
-.mi-access .mi-pass button:focus-visible {outline-offset:-3px}
-.mi-pass button:hover {background:#ffffff14}
-.mi-pair {gap:0 10px;margin:8px 0 14px;flex-wrap:wrap}
-.mi-pair button:hover {text-decoration:underline;text-underline-offset:4px}
-.mi-access label.mi-check {display:flex;font-size:14px;font-weight:400;gap:9px;cursor:pointer;min-height:44px}
-.mi-check input {accent-color:var(--gold);width:17px;height:17px;margin:0}
-.mi-submit {justify-content:center;gap:12px;border:0;background:#fff;color:#121e32;padding:12px 16px;border-radius:6px;font-weight:650;width:100%;min-height:50px}
-.mi-submit span {font-size:21px;line-height:1}
-.mi-submit:hover:not(:disabled) {background:#fff2dc}
-.mi-access :is([role=alert],#account-help) {font-size:14px;margin:0 0 16px;padding:10px 12px;background:#08182b;border-radius:8px;overflow-wrap:anywhere}
-.mi-access [role=alert] {color:#ffdfdc;border-left:3px solid #ffa399}
-
 .mi-review {
   display:grid;
   grid-template-columns:minmax(0, .9fr) minmax(0, 1.1fr);
@@ -146,7 +127,6 @@
 .mi-review a {color:var(--accent);font-weight:600;display:inline-block;padding:7px 0}
 .mi-review details {border-bottom:1px solid var(--line);padding:8px 0}
 .mi-review details:first-of-type {border-top:1px solid var(--line)}
-.mi-review .mi-samples {margin-top:15px}
 .mi-review summary {
   display:flex;
   align-items:center;
@@ -173,7 +153,8 @@
 .mi-review summary:hover {color:var(--accent)}
 .mi-review summary::after {content:"+";margin-left:auto;color:var(--accent);font-size:24px;font-weight:400}
 .mi-review [open] summary::after {content:"−"}
-.mi-review details p {margin:2px 8px 6px 38px}
+.mi-review details p {margin:2px 8px 6px 0}
+.mi-features details p {margin-left:38px}
 .mi-review details a {margin:0 0 8px 38px}
 .mi-review details p:last-child {margin-bottom:14px}
 
@@ -235,6 +216,8 @@
 }
 @media(max-width:1090px) {
   .mi-review {gap:5%}
+  .mi-billing-links a {padding-inline:20px}
+  .mi-billing-links small {font-size:13px}
 }
 @media(min-width:661px) and (max-width:980px) {
   .mi-overview::before {
@@ -245,11 +228,12 @@
 }
 @media(max-width:830px) {
   .mi-timeplot {grid-template-columns:180px 1fr}
+  .mi-billing-links small {display:none}
+  .mi-billing-links a {padding:10px 14px;font-size:15px;gap:8px}
+  .mi-billing-links svg {width:21px}
   .mi-line {min-height:70px}
   .mi-line nav {font-size:13px}
-  .mi-line nav a[href="#capabilities"] {display:none}
   .mi-review {display:flex;flex-direction:column;align-items:stretch;gap:32px;width:min(90%,580px);padding:42px 0}
-  .mi-access {max-width:none;padding:clamp(16px,5vw,32px)}
   .mi-review table {font-size:14px}
   .mi-home .mi-footer {flex-wrap:wrap;gap:12px 18px;padding-block:20px}
   .mi-home .mi-footer p {order:1;flex-basis:100%}
@@ -259,7 +243,7 @@
   .mi-overview {background-position:78.6% center}
   .mi-overview::before {background:linear-gradient(180deg,#06142b75,#06142b85 54%,#030e1dee),linear-gradient(90deg,#071830a8,transparent 95%)}
   .mi-overview .mi-width {min-height:100svh}
-  .mi-line nav a:first-child {display:none}
+  .mi-line nav {gap:16px}
   .mi-signin {padding:9px 12px;gap:9px}
   .mi-word {font-size:22px;gap:6px}
   .mi-word img {width:30px}
@@ -270,6 +254,9 @@
   .mi-intro p {max-width:29ch;font-size:16px}
   .mi-actions {font-size:14px;margin-top:22px;gap:12px}
   .mi-actions a:first-child {padding:12px 16px;gap:12px}
+  .mi-billing-links {display:block;padding:0 0 max(12px,env(safe-area-inset-bottom))}
+  .mi-billing-links a {min-height:clamp(48px,7.4svh,68px);padding-inline:0;gap:14px;font-size:16px}
+  .mi-billing-links a+a {border-left:0;border-top:1px solid #ffffff35}
   .mi-timeplot {grid-template-columns:1fr;gap:12px;padding:14px 0 20px}
   .mi-timeplot>div:first-child {display:grid;grid-template-columns:1fr auto;align-items:center}
   .mi-timeplot time {font-size:11px}
@@ -280,7 +267,6 @@
 }
 @media(max-width:540px) {
   .mi-review details :is(p,a) {margin-left:0}
-  .mi-review details a+a {margin-left:16px}
   .mi-review summary {gap:10px}
   .mi-benchmark {padding:16px}
   .mi-benchmark :is(th,td) {padding-left:8px}
@@ -288,13 +274,19 @@
   .mi-metrics button {min-height:40px}
 }
 @media(max-width:415px) {
-  .mi-actions {font-size:13px}
   .mi-actions a:first-child {padding-inline:12px;gap:8px}
 }
+@media(max-width:660px) and (max-height:700px) {
+  .mi-intro {padding:26px 0}
+  .mi-intro h1 {margin-block:12px}
+  .mi-actions {margin-top:14px}
+}
 @media(max-width:365px) {
-  .mi-actions {font-size:12px;gap:10px}
+  .mi-line nav {gap:10px}
+  .mi-line nav .mi-signin {padding-inline:9px}
+  .mi-line .mi-word {font-size:20px}
+  .mi-line .mi-word img {width:25px}
+  .mi-actions {gap:14px}
   .mi-actions a:first-child {padding-inline:10px}
-  .mi-actions a+a span {display:none}
   .mi-timeplot time {font-size:10px}
-  .mi-access label.mi-check,.mi-pair button[type=button] {font-size:13px}
 }

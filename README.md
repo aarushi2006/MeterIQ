@@ -372,7 +372,10 @@ Pages; the Pages site in this repository remains the MkDocs documentation.
 ## Customer billing
 
 The Controller can create a **Customer** account in User Management. Customers
-sign in through the existing login page and land in **My electricity bills**.
+and staff use the [same sign-in page](https://meter-iq.vercel.app/#login-email).
+MeterIQ opens the staff dashboard or **My electricity bills** according to the
+verified account role. Customers can also choose **Bill history**, **Monthly
+usage** or **Payment receipts** on the homepage before signing in.
 The page shows up to 24 recent monthly statements, including the meter, usage
 in kWh, amount in INR, and due date.
 
@@ -406,8 +409,8 @@ a simulated payment and has no payment provider or card collection.
 
 ### Billing walkthrough
 
-Open **Try customer billing with sample bills** from the MeterIQ sign-in
-screen. The walkthrough uses sample statements and saves simulated receipts
+On the homepage, open **Bill guide** and select **View sample bills**.
+The walkthrough uses sample statements and saves simulated receipts
 in the browser. The regular frontend build includes it at
 `/billing-demo.html` without requiring an account or an API connection.
 

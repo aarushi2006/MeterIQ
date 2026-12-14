@@ -198,12 +198,11 @@ export default function NetworkOverview({ days, meters, onSelect, failed, previe
   const [index, setIndex] = useState(days.length - 1);
   const cities = Object.keys(days[0]?.readings ?? {});
   const hasCities = cities.length > 1;
-  const Title = preview ? "h2" : "h1";
   return (
     <div className="nw">
       <div className="nw-summary">
         <div>
-          <Title>{analyst ? "Investigation overview" : "Consumption overview"}</Title>
+          <h1>{analyst ? "Investigation overview" : "Consumption overview"}</h1>
           {preview ? <p className="nw-sub">Historical sample · {meters.filter(m => !city || city === m.city).length} meters with complete readings</p>
             : <p className="nw-sub">{hasCities ? "Latest shared week across cities" : "Network readings"}{days.length > 0 &&
               " · " + dayLabel(days[0].date, false) + " – " + dayLabel(days.at(-1).date)}</p>}
@@ -245,7 +244,7 @@ export function ControllerPreview() {
           </div>
           <div className="nw-controls">
             <button onClick={() => showDetails(null)}>Data notes</button>
-            <a className="nw-back" href="#story">Back to top ↑</a>
+            <a className="nw-back" href="#story">Back to home</a>
           </div>
         </div>
       </div>
