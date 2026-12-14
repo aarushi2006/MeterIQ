@@ -240,6 +240,57 @@ def get_hourly() -> pd.DataFrame:
     return _hourly_cache
 
 
+def shared_city_week(hourly: pd.DataFrame) -> Optional[Dict[str, List[Dict]]]:
+    """Latest seven complete calendar days of measured hourly totals in both cities.
+
+    The shared window may predate the fleet's latest readings. A city-hour
+    needs at least one measured meter value. A recorded zero is valid.
+    """
+    cities = ("Bareilly", "Mathura")
+    if hourly.empty:
+        return None
+
+    bounds = hourly.groupby("region", observed=True)["hour"].agg(["min", "max"])
+    bounds = bounds.reindex(cities)
+    if bounds.isna().any().any():
+        return None
+
+    first = bounds["min"].max().ceil("D")
+    end = (bounds["max"].min() + pd.Timedelta(hours=1)).floor("D")
+    week = pd.Timedelta(days=7)
+    # Aggregate only a short slice of the shared million-row hourly cache.
+    # Revisit six days at each boundary so a valid week can cross chunks.
+    while end - first >= week:
+        start = max(first, end - pd.Timedelta(days=35))
+        sample = hourly.loc[
+            (hourly["hour"] >= start) & (hourly["hour"] < end),
+            ["hour", "region", "consumption"],
+        ]
+        if not sample.empty:
+            hours = pd.date_range(start, end, freq="h", inclusive="left")
+            totals = (
+                sample.groupby(["hour", "region"], observed=True)["consumption"]
+                .sum(min_count=1)
+                .unstack("region")
+                .reindex(index=hours, columns=cities)
+            )
+            # Missing hours remain NaN and disqualify their entire day.
+            complete = totals.notna().all(axis=1).resample("D").sum().eq(24)
+            last = complete.rolling(7).sum().eq(7)
+            if last.any():
+                stop = last.index[last][-1] + pd.Timedelta(days=1)
+                window = totals.loc[(totals.index >= stop - week) & (totals.index < stop)]
+                return {
+                    city: [
+                        {"timestamp": to_iso(hour), "consumption": round(float(value), 4)}
+                        for hour, value in window[city].items()
+                    ]
+                    for city in cities
+                }
+        end = start + pd.Timedelta(days=6)
+    return None
+
+
 def coverage_by_meter() -> pd.DataFrame:
     hourly = get_hourly()
     coverage = (

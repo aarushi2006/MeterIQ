@@ -1,10 +1,12 @@
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "./Navigation.css";
 
 function Icon({ name }) {
   const common = {
-    width: 17,
-    height: 17,
+    "aria-hidden": true,
+    width: 18,
+    height: 18,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
@@ -17,26 +19,25 @@ function Icon({ name }) {
     case "dashboard":
       return (
         <svg {...common}>
-          <rect x="3" y="3" width="7" height="9" rx="1.5" />
-          <rect x="14" y="3" width="7" height="5" rx="1.5" />
-          <rect x="14" y="12" width="7" height="9" rx="1.5" />
-          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
         </svg>
       );
 
     case "meters":
       return (
         <svg {...common}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3.5 2" />
+          <path d="M4 18a10 10 0 1 1 16 0M8 20h8M12 14l5-6" />
+          <circle cx="12" cy="14" r="1.5" />
         </svg>
       );
 
     case "consumption":
       return (
         <svg {...common}>
-          <path d="M3 17l5-6 4 4 8-9" />
-          <path d="M14 6h6v6" />
+          <path d="M3 20h18M5 16v-5M12 16V4M19 16V8" />
         </svg>
       );
 
@@ -135,196 +136,159 @@ function Icon({ name }) {
 const ROLE_LABELS = {
   analyst: "Data Analyst",
   supervisor: "Grid Supervisor",
-  admin: "Administrator",
+  admin: "Controller",
 };
 
+const groups = [
+  {
+    label: "Operations",
+    items: [
+      { id: "dashboard", label: "Dashboard" },
+      { id: "meters", label: "Meter Management" },
+      { id: "meter-health", label: "Meter Health" },
+      { id: "anomalies", label: "Anomalies" },
+      { id: "investigations", label: "Investigations" },
+    ],
+  },
+  {
+    label: "Analytics",
+    items: [
+      { id: "consumption", label: "Consumption Analytics" },
+      { id: "forecasting", label: "Forecasting" },
+      { id: "data-quality", label: "Data Quality" },
+      { id: "reports", label: "Reports" },
+    ],
+  },
+  {
+    label: "Workspace",
+    items: [
+      { id: "user-management", label: "User Management", adminOnly: true },
+      { id: "settings", label: "Settings" },
+      { id: "about", label: "About" },
+    ],
+  },
+];
+
+const mobileQuery = "(max-width: 900px)";
+
 export default function Sidebar({
-  page,
-  setPage,
-  onLogout,
-  onSwitchAccount,
-  role,
-  user,
-  isMobileOpen,
-  setIsMobileOpen,
+  page, setPage, onLogout, onSwitchAccount, role, user, isMobileOpen, setIsMobileOpen,
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(() => window.matchMedia(mobileQuery).matches);
+  const drawer = useRef(null);
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard" },
+  useEffect(() => {
+    const media = window.matchMedia(mobileQuery);
+    function resize() {
+      setMobile(media.matches);
+      if (!media.matches) setIsMobileOpen(false);
+    }
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, [setIsMobileOpen]);
 
-    ...(role === "admin"
-      ? [{ id: "user-management", label: "User Management" }]
-      : []),
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog || !isMobileOpen) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [mobile, isMobileOpen]);
 
-    { id: "meters", label: "Meter Management" },
-    { id: "anomalies", label: "Anomalies" },
-    { id: "forecasting", label: "Forecasting" },
-    { id: "investigations", label: "Investigations" },
-    { id: "reports", label: "Reports" },
-    { id: "about", label: "About" },
-  ];
+  const compact = !mobile && collapsed;
+  const current = page === "meter-detail" ? "meters" : page;
+  const roleName = ROLE_LABELS[role] || role || "User";
+  const name = user?.fullName?.trim() || roleName;
+  const initials = name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 
-  const utilityItems = [
-    { id: "consumption", label: "Consumption Analytics" },
-    { id: "data-quality", label: "Data Quality" },
-    { id: "meter-health", label: "Meter Health" },
-    { id: "settings", label: "Settings" },
-  ];
-
-  const baseUrl = import.meta.env.BASE_URL || "/";
-  const logoUrl = `${baseUrl.replace(/\/$/, "")}/meter-mark.svg`;
-
-  const handleNavClick = (id) => {
+  function navigate(id) {
     setPage(id);
-    if (setIsMobileOpen) setIsMobileOpen(false);
-  };
+    if (mobile) setIsMobileOpen(false);
+  }
 
-  const initials = (user?.fullName || "MeterIQ User")
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  return (
-    <aside
-      className={`${collapsed ? "collapsed" : ""} ${
-        isMobileOpen ? "mobile-open" : ""
-      }`}
-    >
-      <div className="brand">
-        <div className="brand-header">
-          <div className="brand-logo-wrap">
-            <img
-              src={logoUrl}
-              alt="MeterIQ"
-              className="sidebar-logo-img"
-            />
-          </div>
-
-          {!collapsed && (
-            <div className="brand-text">
-              <span className="brand-title">MeterIQ</span>
-              <span className="brand-tagline">
-                SMART METER ANALYTICS
-              </span>
-            </div>
-          )}
-        </div>
+  const content = (
+    <div className="mi-rail-body">
+      <div className="mi-rail-brand">
+        <img className="mi-nav-mark" src={import.meta.env.BASE_URL + "evening-mark.svg"} width="36" height="31" alt={compact ? "MeterIQ" : ""} />
+        {!compact && <strong>MeterIQ</strong>}
+        <button
+          type="button"
+          className="mi-rail-toggle"
+          onClick={() => mobile ? setIsMobileOpen(false) : setCollapsed(!collapsed)}
+          title={mobile ? "Close navigation menu" : compact ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={mobile ? "Close navigation menu" : "Toggle Sidebar"}
+          aria-expanded={mobile ? undefined : !compact}
+          aria-controls="mi-workspace-nav"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            {mobile ? <path d="M6 6l12 12M18 6 6 18" /> : (
+              <>
+                <rect x="3" y="4" width="18" height="16" rx="3" />
+                <path d="M9 4v16" />
+                <path d={compact ? "m14 9 3 3-3 3" : "m17 9-3 3 3 3"} />
+              </>
+            )}
+          </svg>
+        </button>
       </div>
 
-      <button
-        className="sidebar-toggle"
-        onClick={() => setCollapsed(!collapsed)}
-        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-label="Toggle Sidebar"
-      >
-        {collapsed ? "»" : "«"}
-      </button>
-
-      <nav>
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            className={
-              page === item.id ||
-              (page === "meter-detail" && item.id === "meters")
-                ? "active"
-                : ""
-            }
-            onClick={() => handleNavClick(item.id)}
-            title={collapsed ? item.label : undefined}
-          >
-            <span className="nav-icon">
-              <Icon name={item.id} />
-            </span>
-
-            {!collapsed && (
-              <span className="nav-label">{item.label}</span>
-            )}
-          </button>
+      <nav id="mi-workspace-nav" aria-label="Workspace navigation">
+        {groups.map(({ label, items }) => (
+          <div className="mi-rail-group" key={label} role="group" aria-label={label}>
+            {!compact && <span className="mi-rail-label" aria-hidden="true">{label}</span>}
+            {items.filter(item => !item.adminOnly || role === "admin").map(item => (
+              <button
+                type="button"
+                key={item.id}
+                aria-current={item.id === current ? "page" : undefined}
+                aria-label={item.label}
+                title={compact ? item.label : undefined}
+                onClick={() => navigate(item.id)}
+              >
+                <span className="mi-rail-icon"><Icon name={item.id} /></span>
+                {!compact && item.label}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
 
-      {!collapsed && (
-        <div className="nav-utility-group">
-          <span className="nav-utility-label">More tools</span>
-
-          {utilityItems.map((item) => (
-            <button
-              key={item.id}
-              className={`nav-utility-link ${
-                page === item.id ? "active" : ""
-              }`}
-              onClick={() => handleNavClick(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+      <div className="mi-rail-foot">
+        <div className="mi-rail-person" title={name}>
+          <b aria-hidden="true">{initials}</b>
+          {!compact && <div><strong>{name}</strong><small>{roleName}</small></div>}
         </div>
-      )}
-
-      <div className="sidebar-divider" />
-
-      {!collapsed && (
-        <div className="mode">
-          <div className="mode-indicator">
-            <span className="pulse-dot" />
-            <span>Decision-Support Platform</span>
-          </div>
-
-          <small>
-            Flags are review indicators, not theft determinations.
-          </small>
-        </div>
-      )}
-
-      <div className="team">
-        {!collapsed && (
-          <div className="team-label">SIGNED IN AS</div>
-        )}
-
-        <div className="team-member">
-          <b className="avatar-pill">{initials}</b>
-
-          {!collapsed && (
-            <div className="member-meta">
-              <span className="member-role">
-                {user?.fullName || ROLE_LABELS[role] || "User"}
-              </span>
-              <small>{ROLE_LABELS[role] || role || "analyst"}</small>
-            </div>
-          )}
+        <div className="mi-rail-actions">
+          <button type="button" onClick={onSwitchAccount} aria-label="Switch account" title="Switch account">
+            <Icon name="user-management" />{!compact && "Switch account"}
+          </button>
+          <button type="button" onClick={onLogout} aria-label="Logout" title="Logout">
+            <Icon name="logout" />{!compact && "Logout"}
+          </button>
         </div>
       </div>
+    </div>
+  );
 
-      <button
-        type="button"
-        className="logout-btn switch-account-btn"
-        onClick={onSwitchAccount}
-        aria-label="Switch account"
-        title={collapsed ? "Switch account" : undefined}
+  if (mobile) {
+    return (
+      <dialog
+        className="mi-rail"
+        ref={drawer}
+        id="mi-sidebar"
+        aria-label="Workspace menu"
+        onCancel={() => setIsMobileOpen(false)}
+        onClick={event => {
+          if (event.target === event.currentTarget) setIsMobileOpen(false);
+        }}
       >
-        <span className="nav-icon" aria-hidden="true">
-          <Icon name="user-management" />
-        </span>
-        {!collapsed && <span className="nav-label">Switch account</span>}
-      </button>
-
-      <button
-        className="logout-btn"
-        onClick={onLogout}
-        title={collapsed ? "Logout" : undefined}
-      >
-        <span className="nav-icon">
-          <Icon name="logout" />
-        </span>
-
-        {!collapsed && (
-          <span className="nav-label">Logout</span>
-        )}
-      </button>
+        {content}
+      </dialog>
+    );
+  }
+  return (
+    <aside id="mi-sidebar" className={compact ? "mi-rail mi-compact" : "mi-rail"}>
+      {content}
     </aside>
   );
 }

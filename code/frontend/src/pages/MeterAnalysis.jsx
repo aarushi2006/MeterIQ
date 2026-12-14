@@ -274,7 +274,7 @@ export default function MeterAnalysis({
           <CardHeader
             title="Hourly consumption telemetry"
             text={
-              consumption
+              consumption?.summary
                 ? `${formatNumber(consumption.summary.observations)} processed intervals · ${consumption.resolution} resolution`
                 : "Consumption endpoint unavailable"
             }

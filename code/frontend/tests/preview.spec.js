@@ -78,7 +78,7 @@ test("temporary API failure preserves a retry without showing private content", 
 
 test("landing page supports keyboard navigation, billing preview and account help", async ({page}) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", {name:/From meter readings/})).toBeVisible();
+  await expect(page.getByRole("heading", {name:/Power after dark/})).toBeVisible();
   const email = page.getByLabel("Email", {exact:true});
   await page.getByRole("link", {name:"Sign in",exact:true}).click();
   await expect(email).toBeFocused();
@@ -89,12 +89,57 @@ test("landing page supports keyboard navigation, billing preview and account hel
   await expect(page.getByText(/Contact your MeterIQ Controller/)).toBeVisible();
   await page.getByRole("button",{name:"Sign In to Portal"}).click();
   await expect(page.getByRole("alert")).toContainText("required");
-  await expect(page.getByRole("table")).toContainText("8.545");
+  const dayAhead = page.getByRole("row", {name:/24 hours/}).getByRole("cell");
+  await expect(dayAhead).toHaveText(["8.962", "8.545"]);
+  await page.getByRole("button", {name:"RMSE", exact:true}).click();
+  await expect(dayAhead).toHaveText(["20.150", "16.559"]);
+  await page.getByRole("button", {name:"MAE", exact:true}).click();
+  await expect(dayAhead).toHaveText(["8.962", "8.545"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link",{name:"View sample bills",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Sample electricity bills"})).toBeVisible();
   await page.getByRole("link",{name:/Sign in to view my bills/}).click();
   await expect(email).toBeFocused();
+});
+
+test("public readings, heatmap and example meter details work without an account", async ({page, isMobile}) => {
+  const calls = [];
+  await page.route("**/api/**", route => { calls.push(route.request().url()); return route.abort(); });
+  await page.goto("/");
+  const activate = locator => isMobile ? locator.tap() : locator.click();
+  const hour = page.getByLabel("Explore electricity use by hour");
+  await expect(page.locator("#bars i")).toHaveCount(24);
+  await expect(hour).toHaveAttribute("aria-valuetext", /22:00–23:00.*29.42 kWh.*Peak/);
+  await hour.press("Home");
+  await expect(page.locator("#stamp")).toContainText("00:00–01:00");
+  if (isMobile) {
+    await hour.tap({ position: { x: 75, y: 30 } });
+    await expect(hour).not.toHaveValue("0");
+  }
+  await activate(page.getByRole("link", { name: /Explore the readings/ }));
+  await expect(page.locator(".nw-summary")).toBeInViewport();
+  await expect(page.locator(".nw-totals strong")).toHaveText("524.98 kWh");
+  await page.getByLabel("Location", {exact:true}).selectOption("Mathura");
+  await expect(page.locator(".nw-totals strong")).toHaveText("265.94 kWh");
+  await page.getByLabel("Reading date").selectOption("0");
+  await expect(page.locator(".nw-heat button").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".nw-foot")).toContainText("31 of 31");
+  await activate(page.getByRole("button", { name: "Data notes" }));
+  await expect(page.getByRole("dialog")).toContainText("fictional IDs");
+  await page.keyboard.press("Escape");
+  const row = page.locator(".nw-list button").first();
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveAccessibleName(/Example meter EX/);
+  await activate(page.getByRole("button", { name: "Close", exact: true }));
+  await expect(row).toBeFocused();
+  await page.getByLabel("Risk filter").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip meter list" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".nw-foot")).toBeFocused();
+  await expect(page.locator(".nw-list")).not.toContainText("BR35");
+  expect(calls).toEqual([]);
 });
 
 test("five customer bills match the chart and February receipt", async ({page}) => {

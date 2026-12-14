@@ -771,7 +771,7 @@ def get_consumption_analytics(
         peak_hour = int(profile.idxmax()) if profile.notna().any() else None
         peak_timestamp = per_hour.loc[per_hour["consumption"].idxmax(), "hour"]
 
-        return {
+        result = {
             "range": range_value,
             "region": region,
             "meter_id": meter_id,
@@ -792,6 +792,10 @@ def get_consumption_analytics(
             },
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
+
+        if days == 7 and region == "all" and meter_id == "all":
+            result["city_week"] = api_data.shared_city_week(hourly)
+        return result
 
     except HTTPException:
         raise
