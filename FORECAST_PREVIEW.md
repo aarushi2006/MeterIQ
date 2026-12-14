@@ -1,11 +1,14 @@
 # Forecast lab
 
-Open the ML analytics link on the sign-in screen or visit /ml-preview.html directly.
-This separate Vite entry only imports a generated JSON fixture. It makes no API
+Open the [forecast lab](https://meter-iq.vercel.app/ml-preview.html) directly.
+The forecast lab only imports a generated JSON fixture. It makes no API
 requests and needs no credentials. Do not replace the sample with customer data.
 The single simulated household has morning and evening peaks, weekend variation
 and random load changes (seed 42). Daily metrics use 480 individual predictions.
 The graph shows hourly means so the display stays legible on small screens.
+
+The [separate controller preview](https://meter-iq.vercel.app/#workspace)
+includes the sample readings and model comparison.
 
 ## Historical comparison
 
@@ -57,6 +60,6 @@ From code/frontend run the following to build, test and serve locally.
     npm run preview
 
 The browser tests simulate guest, verified, expired, unavailable and stalled
-session responses. Without a token the login screen skips restoration. A saved
-session gets two seconds for validation before the sign-in page opens. A timeout
+session responses. Without a token the public pages skip restoration. A saved
+session gets two seconds for validation before the public page opens. A timeout
 retains storage for a retry on reload without rendering cached account data.

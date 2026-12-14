@@ -8,18 +8,27 @@ function citySeries(value) {
   }));
 }
 
-async function openWorkspace(page, { comparison = false, role = "admin" } = {}) {
+async function openWorkspace(page, { comparison = false, role = "admin", credentials } = {}) {
   const user = { id: "operator", role, fullName: "Sample Operator" };
   const fixture = { user, unavailable: new Set(), ranges: [] };
-  await page.addInitScript(() => {
-    sessionStorage.setItem("meteriq_session", JSON.stringify({ token: "test-fixture" }));
-  });
+  if (!credentials) {
+    await page.addInitScript(() => {
+      sessionStorage.setItem("meteriq_session", JSON.stringify({ token: "test-fixture" }));
+    });
+  }
   await page.route("https://*.tile.openstreetmap.org/**", route => route.fulfill({ status: 204 }));
   await page.route("**/api/**", route => {
     const url = new URL(route.request().url());
     const endpoint = url.pathname.replace(/^\/api/, "");
     if (fixture.unavailable.has(endpoint)) {
       return route.fulfill({ status: 500, json: { message: "Unavailable" } });
+    }
+    if (credentials && endpoint === "/auth/login") {
+      const { email, password } = route.request().postDataJSON();
+      if (email !== credentials.email || password !== credentials.password) {
+        return route.fulfill({ status: 401, json: { message: "Invalid credentials" } });
+      }
+      return route.fulfill({ json: { token: "test-fixture", user } });
     }
     if (endpoint === "/analytics/consumption") {
       const range = url.searchParams.get("range");
@@ -61,10 +70,30 @@ async function openWorkspace(page, { comparison = false, role = "admin" } = {}) 
     return route.fulfill({ json: payloads[endpoint] ?? {} });
   });
   await page.goto("/");
+  if (credentials) {
+    const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+    await expect(signIn).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/Bareilly|Mathura|BR35|MH01/);
+    await signIn.click();
+    await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+    await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+    await page.getByRole("button", { name: "Sign in to portal" }).click();
+  }
   const heading = role === "analyst" ? "Investigation overview" : "Consumption overview";
   await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   return fixture;
 }
+
+test("shared sign-in takes staff directly to city meter records", async ({ page }) => {
+  await openWorkspace(page, {
+    comparison: true,
+    credentials: { email: "operator@example.com", password: "fixture-only" },
+  });
+  const records = page.locator(".nw-list");
+  await expect(records.getByRole("button", { name: /BR35.*Bareilly/ })).toBeVisible();
+  await expect(records.getByRole("button", { name: /MH01.*Mathura/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My electricity bills" })).toHaveCount(0);
+});
 
 test("grid overview separates review counts, historical coverage and consumption ranges", async ({ page }) => {
   const fixture = await openWorkspace(page);

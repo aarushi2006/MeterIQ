@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Cell, LabelList, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import GridLandscape from "./GridLandscape";
 import { billAmount, billDate, billMonth, billStatus, billUsage } from "../services/billFormatting";
@@ -28,9 +28,17 @@ function monthlyTotals(bills) {
   return points;
 }
 
-export default function BillHistory({ bills, renderDownloads }) {
+export default function BillHistory({ bills, renderDownloads, initialView }) {
   const [cost, setCost] = useState(false);
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState(initialView === "receipts" ? "Paid" : "All");
+  const usageHeading = useRef(null);
+  const historyHeading = useRef(null);
+  useLayoutEffect(() => {
+    if (!initialView) return;
+    const heading = initialView === "usage" ? usageHeading.current : historyHeading.current;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
+  }, [initialView]);
   const usage = monthlyTotals(bills);
   const metric = cost ? "amountPaise" : "usageKwh";
   const formatValue = cost ? billAmount : billUsage;
@@ -57,7 +65,7 @@ export default function BillHistory({ bills, renderDownloads }) {
       </section>
       <section className="card bill-history-panel" aria-labelledby="usage-heading">
         <div className="billing-tools">
-          <h2 id="usage-heading">{cost ? "Monthly charges" : "Monthly usage"}</h2>
+          <h2 id="usage-heading" ref={usageHeading} tabIndex={-1}>{cost ? "Monthly charges" : "Monthly usage"}</h2>
           <div className="billing-options" role="group" aria-label="Chart measure">
             <button aria-pressed={!cost} onClick={() => setCost(false)}>kWh</button>
             <button aria-pressed={cost} onClick={() => setCost(true)}>Cost (₹)</button>
@@ -93,7 +101,7 @@ export default function BillHistory({ bills, renderDownloads }) {
       <section className="card bill-history-panel" aria-labelledby="bill-history-heading">
         <div className="billing-tools">
           <div>
-            <h2 id="bill-history-heading" tabIndex={-1}>Bill history</h2>
+            <h2 id="bill-history-heading" ref={historyHeading} tabIndex={-1}>Bill history</h2>
             <p aria-live="polite">{multipleMeters ? "All meters" : `Meter ${bills[0].meterId}`} · {visibleBills.length} of {bills.length} bills</p>
           </div>
           <div className="billing-options" role="group" aria-label="Filter bill history">

@@ -59,7 +59,7 @@ function BillDownloads({ bill, compact = false }) {
   );
 }
 
-export default function CustomerBilling({ user, onLogout, onSwitchAccount, billing = defaultBilling }) {
+export default function CustomerBilling({ user, onLogout, onSwitchAccount, initialView, billing = defaultBilling }) {
   const [statement, setStatement] = useState(null);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(null);
@@ -119,7 +119,8 @@ export default function CustomerBilling({ user, onLogout, onSwitchAccount, billi
       {statement?.bills.length === 0 && <p>No bills have been issued to your account yet.</p>}
       {statement?.bills.length > 0 && (
         <Suspense fallback={<p role="status">Loading bill history…</p>}>
-          <BillHistory bills={statement.bills} renderDownloads={user ? bill => <BillDownloads bill={bill} compact /> : null} />
+          <BillHistory bills={statement.bills} initialView={initialView}
+            renderDownloads={user ? bill => <BillDownloads bill={bill} compact /> : null} />
         </Suspense>
       )}
       {statement && statement.bills.length > 0 && (

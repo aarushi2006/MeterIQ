@@ -18,12 +18,14 @@ export const authService = {
     return getSession()?.token || null;
   },
 
-  async login(email, password, rememberMe = true) {
+  async login(email, password, rememberMe = true, signal) {
     const response = await apiClient("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+      signal,
     });
 
+    signal?.throwIfAborted();
     if (!response?.token || !response?.user) {
       throw new ApiError("The server returned an invalid login response.", 500);
     }

@@ -25,8 +25,8 @@ const CustomerBilling = lazy(() => import("./pages/CustomerBilling"));
 
 function AppShell() {
   const [currentUser, setCurrentUser] = useState(null);
+  const [billingView, setBillingView] = useState(null);
   const [booting, setBooting] = useState(() => Boolean(authService.getToken()));
-  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [page, setPage] = useState("dashboard");
   const [selectedMeterId, setSelectedMeterId] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -100,9 +100,10 @@ function AppShell() {
       );
   }, [addToast]);
 
-  const handleLogin = (user) => {
+  const handleLogin = (user, destination) => {
+    setBillingView(user.role === "customer" ? destination : null);
     setCurrentUser(user);
-    setSwitchingAccount(false);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setPage("dashboard");
 
     addToast(
@@ -114,7 +115,8 @@ function AppShell() {
   function endSession(switchAccount = false) {
     void authService.logout();
     setCurrentUser(null);
-    setSwitchingAccount(switchAccount);
+    const home = window.location.pathname + window.location.search;
+    window.history.replaceState(null, "", switchAccount ? "#switch-account" : home);
     setPage("dashboard");
     setSelectedMeterId(null);
     setIsMobileMenuOpen(false);
@@ -246,7 +248,7 @@ function AppShell() {
         <p className="loading-text">
           Restoring your MeterIQ session…
         </p>
-        <a className="preview-entry" href={`${import.meta.env.BASE_URL}ml-preview.html`}>Explore ML analytics without signing in →</a>
+        <a className="preview-entry" href={`${import.meta.env.BASE_URL}billing-demo.html`}>View sample bills <span aria-hidden="true">→</span></a>
       </div>
     );
   }
@@ -254,7 +256,7 @@ function AppShell() {
   if (!currentUser) {
     return (
       <main className="login-main">
-        <Login onLogin={handleLogin} switchingAccount={switchingAccount} />
+        <Login onLogin={handleLogin} />
       </main>
     );
   }
@@ -264,6 +266,7 @@ function AppShell() {
       <CustomerBilling
         key={currentUser.id}
         user={currentUser}
+        initialView={billingView}
         onLogout={() => endSession()}
         onSwitchAccount={() => endSession(true)}
       />
