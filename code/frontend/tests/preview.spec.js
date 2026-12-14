@@ -1,14 +1,13 @@
 import { test, expect } from "@playwright/test";
 
-const entry = page => page.getByRole("link", { name: /Explore ML analytics/ });
 const signIn = page => page.getByRole("link", { name: "Sign in", exact: true });
 const backHome = page => page.getByRole("link", { name: /Back to home/ });
 const myBills = page => page.getByRole("link", { name: /View my bills/ });
 const sampleBills = page => page.getByRole("link", { name: /View sample bills/ });
 
 async function expectNoUtilityContent(page) {
-  await expect(page.locator("#workspace, #capabilities, #evidence, #bars, a[href='#workspace'], a[href$='ml-preview.html']")).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText(/Bareilly|Mathura|73 meters|BR35|Controller preview|ML analytics|Model results|Gradient boosting|\b(?:MAE|MSE|RMSE)\b/i);
+  await expect(page.locator("#workspace, #capabilities, #evidence, #bars, .nw, .nw-list, a[href='#workspace'], a[href$='ml-preview.html']")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/Customer portal|Bareilly|Mathura|73 meters|BR35|Controller preview|ML analytics|Model results|Gradient boosting|\b(?:MAE|MSE|RMSE)\b/i);
 }
 
 async function expectLanding(page, options = {}) {
@@ -16,7 +15,7 @@ async function expectLanding(page, options = {}) {
   await expect(page).not.toHaveURL(/#login-email$/);
   await expect(page.getByRole("heading", { name: /Power after dark/ })).toBeVisible();
   await expect(myBills(page)).toBeVisible();
-  await expect(myBills(page)).toHaveAttribute("href", /#login-email$/);
+  await expect(myBills(page)).toHaveAttribute("href", /\/sign-in$/);
   await expect(sampleBills(page)).toBeVisible();
   await expect(sampleBills(page)).toHaveAttribute("href", /billing-demo\.html$/);
   await expect(page.getByRole("navigation", {name:"Billing shortcuts"}).getByRole("link")).toHaveCount(3);
@@ -25,7 +24,7 @@ async function expectLanding(page, options = {}) {
 }
 
 async function expectSignInPage(page, { switching = false } = {}) {
-  if (!switching) await expect(page).toHaveURL(/#login-email$/);
+  if (!switching) await expect(page).toHaveURL(/\/(sign-in|#login-email)$/);
   const heading = switching ? "Sign in to another account" : "Welcome back";
   await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   const email = page.getByLabel("Email", { exact: true });
@@ -45,17 +44,11 @@ async function savedSession(page) {
   });
 }
 
-test("guest reaches simulation without protected requests or dashboard downloads", async ({page}) => {
+test("synthetic forecast lab works directly without protected requests or dashboard downloads", async ({page}) => {
   const requests = [];
   page.on("request", request => requests.push(request.url()));
-  await page.goto("/");
-  await expectLanding(page);
-  expect(requests.some(url => url.includes("/UtilityPreview-"))).toBe(false);
-  await page.goto("/#workspace");
-  await expect(page).toHaveURL(/#workspace$/);
-  await expect(entry(page)).toBeVisible();
-  await entry(page).focus();
-  await page.keyboard.press("Enter");
+  await page.goto("/ml-preview.html");
+  await expect(page.getByText(/Synthetic data/i).first()).toBeVisible();
   await expect(page.locator("#ranking tr")).toHaveCount(4);
   await expect(page.locator("#values tr")).toHaveCount(24);
   const chart = page.getByRole("img");
@@ -86,16 +79,19 @@ test("stalled validation cannot block sample bills or expose cached data", async
   await expect(sampleBills(page)).toBeVisible({timeout: 1200});
   await expect(sampleBills(page)).toHaveAttribute("href", /billing-demo\.html$/);
   await expectNoUtilityContent(page);
-  await expectLanding(page, {timeout: 3200});
+  await page.getByRole("button", {name:"Go to sign in"}).click();
+  await expectSignInPage(page);
   await expect(page.getByText("My electricity bills")).toHaveCount(0);
   expect(await page.evaluate(() => !!sessionStorage.getItem("meteriq_session"))).toBe(true);
 });
 
-test("expired account is cleared", async ({page}) => {
+test("expired account is cleared and goes straight to sign-in", async ({page}) => {
   await savedSession(page);
   await page.route("**/auth/me", route => route.fulfill({status:401, json:{}}));
   await page.goto("/");
-  await expectLanding(page);
+  await expectSignInPage(page);
+  await page.reload();
+  await expectSignInPage(page);
   expect(await page.evaluate(() => sessionStorage.getItem("meteriq_session"))).toBeNull();
 });
 
@@ -105,13 +101,20 @@ test("verified customer reaches billing", async ({page}) => {
   await page.route("**/billing/bills", route => route.fulfill({json:{bills:[]}}));
   await page.goto("/");
   await expect(page.getByText("My electricity bills")).toBeVisible();
+  await page.route("**/auth/me", async route => {
+    await new Promise(resolve => setTimeout(resolve, 2300));
+    await route.fulfill({json:{user:{id:"fixture",role:"customer",fullName:"Sample"}}});
+  });
+  await page.reload();
+  await expect(page.getByText("My electricity bills")).toBeVisible({timeout:8000});
+  await expect(page.locator("#story")).toHaveCount(0);
 });
 
 test("temporary API failure preserves a retry without showing private content", async ({page}) => {
   await savedSession(page);
   await page.route("**/auth/me", route => route.abort());
   await page.goto("/");
-  await expectLanding(page);
+  await expectSignInPage(page);
   await expect(page.getByText("My electricity bills")).toHaveCount(0);
   expect(await page.evaluate(() => !!sessionStorage.getItem("meteriq_session"))).toBe(true);
 });
@@ -122,6 +125,8 @@ test("sign-in opens separately and follows browser history", async ({page, isMob
   if (isMobile) await signIn(page).tap();
   else await signIn(page).press("Enter");
   await expectSignInPage(page);
+  await page.reload();
+  await expectSignInPage(page);
   await page.goBack();
   await expectLanding(page);
   await page.goForward();
@@ -129,6 +134,17 @@ test("sign-in opens separately and follows browser history", async ({page, isMob
   await backHome(page).press("Enter");
   await expectLanding(page);
   await expect(myBills(page)).toBeInViewport();
+});
+
+test("a timed out session goes to sign-in instead of the home page", async ({page}) => {
+  await page.clock.install();
+  await savedSession(page);
+  await page.route("**/auth/me", () => {});
+  await page.goto("/");
+  await expect(page.getByRole("button", {name:"Go to sign in"})).toBeVisible();
+  await page.clock.fastForward(46000);
+  await expectSignInPage(page);
+  await expect(page.locator("#story")).toHaveCount(0);
 });
 
 test("landing page supports keyboard navigation, billing preview and account help", async ({page, isMobile}) => {
@@ -200,65 +216,39 @@ test("leaving sign-in cancels a pending login and clears the form", async ({page
   expect(await page.evaluate(() => !!localStorage.getItem("meteriq_session"))).toBe(false);
 });
 
-test("forecast comparisons remain on the separate preview, with a route back home", async ({page}) => {
-  await page.goto("/#workspace");
-  await expect(page).toHaveURL(/#workspace$/);
-  await expect(page.locator("#capabilities")).toBeVisible();
-  const results = page.getByRole("link", { name: /Model results/ });
-  await expect(results).toHaveAttribute("href", /#evidence$/);
-  await results.press("Enter");
-  await expect(page).toHaveURL(/#evidence$/);
-  await expect(page.locator("#evidence")).toBeInViewport();
-  const dayAhead = page.getByRole("row", {name:/24 hours/}).getByRole("cell");
-  await expect(dayAhead).toHaveText(["8.962", "8.545"]);
-  await page.getByRole("button", {name:"RMSE", exact:true}).click();
-  await expect(dayAhead).toHaveText(["20.150", "16.559"]);
-  await page.getByRole("button", {name:"MAE", exact:true}).click();
-  await expect(dayAhead).toHaveText(["8.962", "8.545"]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await backHome(page).click();
-  await expect(page).toHaveURL(/#story$/);
-  await expectLanding(page);
+const retiredPreviewLinks = ["#workspace", "#capabilities", "#evidence", "#after-meter-list"];
+
+test("old controller links lead guests to the billing home without network records", async ({page}) => {
+  const requests = [];
+  page.on("request", request => requests.push(request.url()));
+  for (const hash of retiredPreviewLinks) {
+    await page.goto("/" + hash);
+    await expectLanding(page);
+    await page.goto("about:blank");
+  }
+  expect(requests.filter(url => /\/api\/|UtilityPreview-|Dashboard-|NetworkOverview-/.test(url))).toEqual([]);
 });
 
-test("public readings, heatmap and example meter details work without an account", async ({page, isMobile}) => {
-  const calls = [];
-  await page.route("**/api/**", route => { calls.push(route.request().url()); return route.abort(); });
-  await page.goto("/#workspace");
-  const activate = locator => isMobile ? locator.tap() : locator.click();
-  await expect(page.locator(".nw-summary")).toBeInViewport();
-  const hour = page.getByLabel("Explore electricity use by hour");
-  await expect(page.locator("#bars i")).toHaveCount(24);
-  await expect(hour).toHaveAttribute("aria-valuetext", /22:00–23:00.*29.42 kWh.*Peak/);
-  await hour.press("Home");
-  await expect(page.locator("#stamp")).toContainText("00:00–01:00");
-  if (isMobile) {
-    await hour.tap({ position: { x: 75, y: 30 } });
-    await expect(hour).not.toHaveValue("0");
+test("old controller links keep verified customers in their own billing portal", async ({page}) => {
+  await savedSession(page);
+  const unexpected = [];
+  await page.route("**/api/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") {
+      return route.fulfill({json:{user:{id:"fixture", role:"customer", fullName:"Sample"}}});
+    }
+    if (path === "/api/billing/bills") return route.fulfill({json:{bills:sampleHistory()}});
+    unexpected.push(path);
+    return route.abort();
+  });
+  for (const hash of retiredPreviewLinks) {
+    await page.goto("/" + hash);
+    await expect(page.getByRole("heading", {name:"My electricity bills"})).toBeVisible();
+    await expect(page.locator(".bill-history-table tbody tr")).toHaveCount(5);
+    await expectNoUtilityContent(page);
+    await page.goto("about:blank");
   }
-  await page.locator(".nw-summary").scrollIntoViewIfNeeded();
-  await expect(page.locator(".nw-totals strong")).toHaveText("524.98 kWh");
-  await page.getByLabel("Location", {exact:true}).selectOption("Mathura");
-  await expect(page.locator(".nw-totals strong")).toHaveText("265.94 kWh");
-  await page.getByLabel("Reading date").selectOption("0");
-  await expect(page.locator(".nw-heat button").first()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".nw-foot")).toContainText("31 of 31");
-  await activate(page.getByRole("button", { name: "Data notes" }));
-  await expect(page.getByRole("dialog")).toContainText("fictional IDs");
-  await page.keyboard.press("Escape");
-  const row = page.locator(".nw-list button").first();
-  await row.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toHaveAccessibleName(/Example meter EX/);
-  await activate(page.getByRole("button", { name: "Close", exact: true }));
-  await expect(row).toBeFocused();
-  await page.getByLabel("Risk filter").focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip meter list" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".nw-foot")).toBeFocused();
-  await expect(page.locator(".nw-list")).not.toContainText("BR35");
-  expect(calls).toEqual([]);
+  expect(unexpected).toEqual([]);
 });
 
 function sampleHistory() {
@@ -282,6 +272,8 @@ for (const [action, heading, count] of [
     const link = page.getByRole("link", {name:new RegExp(action)});
     if (isMobile) await link.tap();
     else await link.press("Enter");
+    await expect(page.getByText("Sign in to view your " + action.toLowerCase() + ".")).toBeVisible();
+    await page.reload();
     await expect(page.getByText("Sign in to view your " + action.toLowerCase() + ".")).toBeVisible();
     await expectNoUtilityContent(page);
     await page.getByLabel("Email", {exact:true}).fill("sample@example.com");

@@ -59,16 +59,16 @@ export default function SignIn({ onLogin, switchingAccount, shortcut }) {
   };
 
   return (
-    <div className="mi-home mi-portal" id={window.location.hash.slice(1)}>
+    <div className="mi-home mi-portal">
       <div className="mi-portal-scene" style={{ backgroundImage: "url(" + baseUrl + "grid-dusk.webp)" }}>
-        <a className="mi-word" href="#story" aria-label="MeterIQ home">
+        <a className="mi-word" href={baseUrl + "#story"} aria-label="MeterIQ home">
           <img src={baseUrl + "evening-mark.svg"} width="36" height="31" alt="" />
           MeterIQ
         </a>
         <p>Power <em>after dark.</em></p>
       </div>
       <div className="mi-portal-body">
-        <a className="mi-back" href="#story"><span aria-hidden="true">←</span> Back to home</a>
+        <a className="mi-back" href={baseUrl + "#story"}><span aria-hidden="true">←</span> Back to home</a>
         <section className="mi-access" aria-labelledby="access-title">
           <h1 id="access-title">{switchingAccount ? "Sign in to another account" : "Welcome back"}</h1>
           <p>{shortcut

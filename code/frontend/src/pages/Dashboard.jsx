@@ -5,11 +5,11 @@ import RiskDonut from "../charts/RiskDonut";
 import GridConsumption, { energy, readingDate } from "../charts/GridConsumption";
 import { ErrorState, InlineNotice } from "../components/StateViews";
 import { anomalyService, consumptionService, investigationService, meterService } from "../services";
+import { DASHBOARD_CACHE_KEY } from "../services/session";
 import "./Dashboard.css";
 
 const RegionalRiskMap = lazy(() => import("../components/RegionalRiskMap"));
 const numberFormat = new Intl.NumberFormat("en-IN");
-const DASHBOARD_CACHE_KEY = "meteriq_dashboard_snapshot";
 
 const wait = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
@@ -179,9 +179,14 @@ export default function Dashboard({ onSelectMeter, onNavigate, currentUser }) {
           // The dashboard also works with browser storage disabled.
         }
       }
-    }).catch(() => {
+    }).catch(failure => {
       if (!active) return;
-      setData(previous => previous ?? savedOverview(owner)?.data);
+      if (failure.status === 401 || failure.status === 403) {
+        sessionStorage.removeItem(DASHBOARD_CACHE_KEY);
+        setData(null);
+      } else {
+        setData(previous => previous ?? savedOverview(owner)?.data);
+      }
       setQueue({ failed: true });
       setError(true);
     }).finally(() => {

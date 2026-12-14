@@ -196,6 +196,9 @@ export default function Sidebar({
   }, [mobile, isMobileOpen]);
 
   const compact = !mobile && collapsed;
+  const visibleGroups = role === "supervisor"
+    ? [{ label: "Cases", items: [{ id: "investigations", label: "Investigations" }] }]
+    : groups;
   const current = page === "meter-detail" ? "meters" : page;
   const roleName = ROLE_LABELS[role] || role || "User";
   const name = user?.fullName?.trim() || roleName;
@@ -233,7 +236,7 @@ export default function Sidebar({
       </div>
 
       <nav id="mi-workspace-nav" aria-label="Workspace navigation">
-        {groups.map(({ label, items }) => (
+        {visibleGroups.map(({ label, items }) => (
           <div className="mi-rail-group" key={label} role="group" aria-label={label}>
             {!compact && <span className="mi-rail-label" aria-hidden="true">{label}</span>}
             {items.filter(item => !item.adminOnly || role === "admin").map(item => (

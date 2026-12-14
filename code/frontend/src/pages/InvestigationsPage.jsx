@@ -45,6 +45,7 @@ export default function InvestigationsPage({
   onShowToast,
 }) {
   const canManage = authService.isSupervisor(currentUser);
+  const canReadMeters = Boolean(onSelectMeterById);
 
   const [cases, setCases] = useState([]);
   const [statusCounts, setStatusCounts] = useState({ OPEN: 0, "IN PROGRESS": 0, RESOLVED: 0, total: 0 });
@@ -88,6 +89,7 @@ export default function InvestigationsPage({
   }, [search]);
 
   useEffect(() => {
+    if (!canReadMeters) return;
     let active = true;
     meterService
       .getMeters({ page: 1, pageSize: 1 })
@@ -100,7 +102,7 @@ export default function InvestigationsPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [canReadMeters]);
 
   useEffect(() => {
     if (!canManage) return undefined;
@@ -120,7 +122,11 @@ export default function InvestigationsPage({
         region,
         search: debouncedSearch,
       });
-      setCases(data.investigations || []);
+      const items = data.investigations || [];
+      setCases(items);
+      if (!canReadMeters && region === "all" && status === "all" && !debouncedSearch) {
+        setRegions([...new Set(items.map(item => item.region).filter(Boolean))].sort());
+      }
       setStatusCounts(
         data.statusCounts || { OPEN: 0, "IN PROGRESS": 0, RESOLVED: 0, total: 0 }
       );
@@ -129,7 +135,7 @@ export default function InvestigationsPage({
     } finally {
       setLoading(false);
     }
-  }, [status, region, debouncedSearch]);
+  }, [status, region, debouncedSearch, canReadMeters]);
 
   useEffect(() => {
     load();
@@ -592,14 +598,14 @@ export default function InvestigationsPage({
                   )}
                 </div>
 
-                <div className="case-detail-footer">
+                {canReadMeters && <div className="case-detail-footer">
                   <button
                     className="secondary"
                     onClick={() => onSelectMeterById?.(activeCase.meter_id)}
                   >
                     Open meter diagnostics →
                   </button>
-                </div>
+                </div>}
               </article>
             ) : (
               <article className="card">

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { sampleDays, sampleMeters } from "../readings/eveningSample";
 import "./NetworkOverview.css";
 
 const clock = hour => String(hour).padStart(2, "0") + ":00";
@@ -146,7 +145,7 @@ function Usage({ days, index, city, chooseDay }) {
   );
 }
 
-function MeterReview({ meters, city, onSelect, preview, failed }) {
+function MeterReview({ meters, city, onSelect, failed }) {
   const [query, setQuery] = useState("");
   const [risk, setRisk] = useState("");
   const list = useRef(null);
@@ -161,7 +160,7 @@ function MeterReview({ meters, city, onSelect, preview, failed }) {
         <h3>Meter review</h3>
         {meters && <span className="nw-flagged">{high} high risk</span>}
       </div>
-      <p className="nw-sub">{preview ? "Example meters" : "All dates"} · Ranked by share of high-risk readings across each meter’s history.</p>
+      <p className="nw-sub">All dates · Ranked by share of high-risk readings across each meter’s history.</p>
       {failed ? <p role="status">Meter list unavailable. Refresh to try again.</p> :
         !meters ? <p role="status">Loading meters…</p> : <>
           <div className="nw-filters">
@@ -193,7 +192,7 @@ function MeterReview({ meters, city, onSelect, preview, failed }) {
   );
 }
 
-export default function NetworkOverview({ days, meters, onSelect, failed, preview = false, toolbar, analyst }) {
+export default function NetworkOverview({ days, meters, onSelect, failed, toolbar, analyst }) {
   const [city, setCity] = useState("");
   const [index, setIndex] = useState(days.length - 1);
   const cities = Object.keys(days[0]?.readings ?? {});
@@ -203,9 +202,8 @@ export default function NetworkOverview({ days, meters, onSelect, failed, previe
       <div className="nw-summary">
         <div>
           <h1>{analyst ? "Investigation overview" : "Consumption overview"}</h1>
-          {preview ? <p className="nw-sub">Historical sample · {meters.filter(m => !city || city === m.city).length} meters with complete readings</p>
-            : <p className="nw-sub">{hasCities ? "Latest shared week across cities" : "Network readings"}{days.length > 0 &&
-              " · " + dayLabel(days[0].date, false) + " – " + dayLabel(days.at(-1).date)}</p>}
+          <p className="nw-sub">{hasCities ? "Latest shared week across cities" : "Network readings"}{days.length > 0 &&
+            " · " + dayLabel(days[0].date, false) + " – " + dayLabel(days.at(-1).date)}</p>
         </div>
         <div className="nw-controls">
           {hasCities && <select aria-label="Location" value={city} onChange={e => setCity(e.target.value)}>
@@ -221,54 +219,8 @@ export default function NetworkOverview({ days, meters, onSelect, failed, previe
       <div className="nw-layout">
         {days.length ? <Usage days={days} index={index} city={city} chooseDay={setIndex} /> :
           <div className="nw-panel" role="status">No hourly data available. Refresh to try again.</div>}
-        <MeterReview city={city} meters={meters} onSelect={onSelect} preview={preview} failed={failed} />
+        <MeterReview city={city} meters={meters} onSelect={onSelect} failed={failed} />
       </div>
-    </div>
-  );
-}
-
-export function ControllerPreview() {
-  const dialog = useRef(null);
-  const [meter, setMeter] = useState(null);
-  function showDetails(item) {
-    setMeter(item);
-    dialog.current.showModal();
-  }
-  return (
-    <div className="nw-preview">
-      <div className="nw-top">
-        <div className="nw-frame nw-row">
-          <div className="nw-brand">
-            <a href="#story"><img alt="" src={import.meta.env.BASE_URL + "evening-mark.svg"} width="36" height="31" />MeterIQ</a>
-            <span>Controller preview</span>
-          </div>
-          <div className="nw-controls">
-            <button onClick={() => showDetails(null)}>Data notes</button>
-            <a className="nw-back" href="#story">Back to home</a>
-          </div>
-        </div>
-      </div>
-      <div className="nw-frame">
-        <NetworkOverview days={sampleDays} meters={sampleMeters} preview onSelect={showDetails} />
-        <div className="nw-notes">
-          <span>Historical sample · 10–16 October 2019 · Local meter time</span>
-          <a href="#login-email">Open MeterIQ ↗</a>
-        </div>
-      </div>
-      <dialog ref={dialog} aria-labelledby="nw-detail-title">
-        <div className="nw-row">
-          <h2 id="nw-detail-title">{meter ? "Example meter " + meter.id : "Data notes"}</h2>
-          <form method="dialog"><button className="nw-back">Close</button></form>
-        </div>
-        {meter ? <>
-          <p>{meter.city} · {meter.risk === "High" ? "High risk" : meter.risk}</p>
-          <p>In this example, {meter.share.toFixed(1)}% of readings are high risk. Sign in as an operator to inspect real meter records.</p>
-        </> : <>
-          <p>The chart adds up hourly consumption from 42 meters in Bareilly and 31 in Mathura. Each meter recorded 20 readings per hour throughout this week.</p>
-          <p>Meter review uses fictional IDs and scores. The charts show historical city totals. No individual household readings are included.</p>
-        </>}
-        <p>A meter needs review at 5% high-risk readings and enters the high-risk group at 10%. A flag alone does not establish theft.</p>
-      </dialog>
     </div>
   );
 }

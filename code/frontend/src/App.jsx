@@ -1,5 +1,5 @@
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import { ToastProvider, useToast } from "./components/Toast";
@@ -22,11 +22,14 @@ const Settings = lazy(() => import("./pages/Settings"));
 const About = lazy(() => import("./pages/About"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CustomerBilling = lazy(() => import("./pages/CustomerBilling"));
+const homeUrl = import.meta.env.BASE_URL;
+const signInUrl = homeUrl + "sign-in";
 
 function AppShell() {
   const [currentUser, setCurrentUser] = useState(null);
   const [billingView, setBillingView] = useState(null);
   const [booting, setBooting] = useState(() => Boolean(authService.getToken()));
+  const restoring = useRef(null);
   const [page, setPage] = useState("dashboard");
   const [selectedMeterId, setSelectedMeterId] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -51,39 +54,56 @@ function AppShell() {
       window.removeEventListener("meteriq:preferences", handlePreferences);
   }, []);
 
-  useEffect(() => {
-    if (!authService.getToken()) return;
-    const controller = new AbortController();
-    let active = true;
+  const showSignIn = useCallback(() => {
+    restoring.current?.abort();
+    window.history.replaceState(null, "", signInUrl);
+    setBooting(false);
+    setCurrentUser(null);
+    setPage("dashboard");
+    setSelectedMeterId(null);
+    setIsMobileMenuOpen(false);
+  }, []);
 
-    // Never put a cold API on the critical path to public examples.
+  useEffect(() => {
+    if (!booting) return;
+    const controller = new AbortController();
+    restoring.current = controller;
+
+    // Let the hosted API wake up. Users can go to sign-in immediately.
     const deadline = window.setTimeout(() => {
-      active = false;
-      controller.abort();
-      setBooting(false);
+      showSignIn();
       addToast("Session check timed out. Sign in or reload to retry.", "warning");
-    }, 2000);
+    }, 45000);
 
     authService.validateSession(controller.signal).then(user => {
-      if (active) setCurrentUser(user);
+      if (controller.signal.aborted) return;
+      if (!user) {
+        showSignIn();
+        return;
+      }
+      if (window.location.pathname === signInUrl || /^#(login-|switch-account)/.test(window.location.hash)) {
+        window.history.replaceState(null, "", homeUrl);
+      }
+      setCurrentUser(user);
+      setBooting(false);
     }).catch(() => {
-      if (active) addToast("Unable to verify your session. Please sign in.", "warning");
+      if (controller.signal.aborted) return;
+      showSignIn();
+      addToast("Unable to verify your session. Please sign in.", "warning");
     }).finally(() => {
       window.clearTimeout(deadline);
-      if (active) setBooting(false);
     });
 
     return () => {
-      active = false;
       window.clearTimeout(deadline);
       controller.abort();
+      restoring.current = null;
     };
-  }, [addToast]);
+  }, [addToast, booting, showSignIn]);
 
   useEffect(() => {
     function handleUnauthorized() {
-      setCurrentUser(null);
-      setPage("dashboard");
+      showSignIn();
 
       addToast(
         "Your session expired. Please sign in again.",
@@ -98,12 +118,12 @@ function AppShell() {
         "meteriq:unauthorized",
         handleUnauthorized
       );
-  }, [addToast]);
+  }, [addToast, showSignIn]);
 
   const handleLogin = (user, destination) => {
     setBillingView(user.role === "customer" ? destination : null);
     setCurrentUser(user);
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(null, "", homeUrl);
     setPage("dashboard");
 
     addToast(
@@ -115,8 +135,7 @@ function AppShell() {
   function endSession(switchAccount = false) {
     void authService.logout();
     setCurrentUser(null);
-    const home = window.location.pathname + window.location.search;
-    window.history.replaceState(null, "", switchAccount ? "#switch-account" : home);
+    window.history.replaceState(null, "", switchAccount ? signInUrl + "#switch-account" : homeUrl);
     setPage("dashboard");
     setSelectedMeterId(null);
     setIsMobileMenuOpen(false);
@@ -148,8 +167,11 @@ function AppShell() {
     setPage("meter-detail");
   }, []);
 
+  const canReadMeters = currentUser?.role === "admin" || currentUser?.role === "analyst";
+  const activePage = canReadMeters ? page : "investigations";
+
   const renderPage = () => {
-    switch (page) {
+    switch (activePage) {
       case "dashboard":
         return (
           <Dashboard
@@ -197,7 +219,7 @@ function AppShell() {
         return (
           <InvestigationsPage
             currentUser={currentUser}
-            onSelectMeterById={openMeterById}
+            onSelectMeterById={canReadMeters ? openMeterById : undefined}
             onShowToast={addToast}
           />
         );
@@ -248,6 +270,7 @@ function AppShell() {
         <p className="loading-text">
           Restoring your MeterIQ session…
         </p>
+        <button className="primary" type="button" onClick={showSignIn}>Go to sign in</button>
         <a className="preview-entry" href={`${import.meta.env.BASE_URL}billing-demo.html`}>View sample bills <span aria-hidden="true">→</span></a>
       </div>
     );
@@ -273,10 +296,19 @@ function AppShell() {
     );
   }
 
+  if (!canReadMeters && currentUser.role !== "supervisor") {
+    return (
+      <main className="loading-screen full-screen">
+        <p>This account has no workspace access.</p>
+        <button type="button" onClick={() => endSession(true)}>Switch account</button>
+      </main>
+    );
+  }
+
   return (
     <div className="app">
       <Sidebar
-        page={page}
+        page={activePage}
         setPage={setPage}
         onLogout={() => endSession()}
         onSwitchAccount={() => endSession(true)}
@@ -288,10 +320,10 @@ function AppShell() {
 
       <main>
         <Header
-          page={page}
+          page={activePage}
           user={currentUser}
           role={currentUser.role}
-          onOpenMeter={openMeterById}
+          onOpenMeter={canReadMeters ? openMeterById : undefined}
           isMobileOpen={isMobileMenuOpen}
           onToggleMobileMenu={() =>
             setIsMobileMenuOpen((open) => !open)

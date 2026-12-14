@@ -14,6 +14,7 @@ if (!JWT_SECRET) {
 
 // Verify token and fetch the latest user details from MongoDB.
 exports.protect = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -36,7 +37,7 @@ exports.protect = async (req, res, next) => {
     }
 
     if ((decoded.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
-      return res.status(401).json({ message: "Your password changed. Please sign in again." });
+      return res.status(401).json({ message: "Your account changed. Please sign in again." });
     }
 
     if (user.isActive === false) {
@@ -80,6 +81,6 @@ exports.authorize = (...roles) => {
   };
 };
 
-const authorizeOperations = exports.authorize("analyst", "supervisor", "admin");
+const authorizeOperations = exports.authorize("analyst", "admin");
 exports.protectOperations = (req, res, next) =>
   exports.protect(req, res, () => authorizeOperations(req, res, next));

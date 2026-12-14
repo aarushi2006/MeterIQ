@@ -72,7 +72,11 @@ describe("MeterIQ customer billing", function () {
   });
 
   it("keeps customers out of staff routes and blocks issuing their own bill", async function () {
-    for (const route of ["/meters", "/anomalies", "/forecast/meta", "/analytics/consumption", "/investigations", "/reports/summary"]) {
+    for (const route of [
+      "/meters", "/meters/HOME-101/consumption", "/anomalies", "/forecast/meta",
+      "/analytics/consumption", "/investigations", "/investigations/analysts",
+      "/reports/summary", "/reports/meters.csv", "/reports/regional.csv",
+    ]) {
       const response = await withToken(request(app).get(`/api${route}`), "customer");
       assert.equal(response.status, 403, route);
     }

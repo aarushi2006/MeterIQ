@@ -7,8 +7,7 @@ The single simulated household has morning and evening peaks, weekend variation
 and random load changes (seed 42). Daily metrics use 480 individual predictions.
 The graph shows hourly means so the display stays legible on small screens.
 
-The [separate controller preview](https://meter-iq.vercel.app/#workspace)
-includes the sample readings and model comparison.
+Only signed-in Controllers and Analysts can view network readings in the MeterIQ dashboard. The old public controller preview has been retired.
 
 ## Historical comparison
 
@@ -61,5 +60,6 @@ From code/frontend run the following to build, test and serve locally.
 
 The browser tests simulate guest, verified, expired, unavailable and stalled
 session responses. Without a token the public pages skip restoration. A saved
-session gets two seconds for validation before the public page opens. A timeout
-retains storage for a retry on reload without rendering cached account data.
+session can take up to 45 seconds to validate while the service wakes up. Users
+can go directly to sign-in during that wait. An expired session or timeout leads
+to sign-in without showing cached data. A timeout allows a retry on reload.

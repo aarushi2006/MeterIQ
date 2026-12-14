@@ -180,33 +180,26 @@ reports each dependency separately.
 
 ## Authentication and roles
 
-- Public signup always creates an **analyst**. The API rejects attempts to
-  request another role with `403`.
-- **Analyst**: read access to dashboards, meters, analytics, anomalies,
-  forecasts, reports, and investigations; can add notes to cases.
-- **Supervisor / admin**: everything an analyst can do, plus creating cases,
-  assigning priority/status, recording resolutions, and dispatching anomalies
-  to investigations.
-- Tokens are stateless JWTs. Logout calls the API then clears the client token.
-  Expired or invalid tokens cause the frontend to return to the login screen.
+Public signup is disabled. A Controller creates accounts through User Management.
+MeterIQ checks the current database role for protected requests. Changing a role
+invalidates existing sessions for that account.
 
-There are no seeded demo accounts and no credentials in the UI. Provision a
-supervisor directly in MongoDB after creating the account through signup:
+- **Controller** (`admin`) and **Analyst** (`analyst`) can access the network
+  dashboard, meter readings, analytics, forecasts, anomalies and reports.
+- **Supervisors** (`supervisor`) manage investigation cases and assignments.
+  Only Controllers manage user accounts. Controllers can also manage cases.
+- **Customers** (`customer`) see their own bills, usage and payment receipts.
 
-```bash
-mongosh mongodb://localhost:27017/meteriq --eval \
-  'db.users.updateOne({email:"supervisor@example.com"},{$set:{role:"supervisor"}})'
-```
-
-The user must log in again for a new token to carry the updated role. Supported
-roles are `analyst`, `supervisor`, and `admin`.
+The customer homepage contains no network readings. The separate forecast lab
+uses a simulated household. For deployment, restrict access to the underlying
+ML service and any copies of the historical dataset separately.
 
 ## API surface (Express, all protected unless noted)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | API, MongoDB, ML dependency health (public) |
-| `POST` | `/api/auth/signup` | Create analyst account (public) |
+| `POST` | `/api/auth/signup` | Registration disabled (403) |
 | `POST` | `/api/auth/login` | Issue JWT (public) |
 | `POST` | `/api/auth/logout` | Explicit logout acknowledgement |
 | `GET` | `/api/auth/me` | Current session user |
@@ -228,7 +221,7 @@ roles are `analyst`, `supervisor`, and `admin`.
 | `GET` | `/api/investigations` | Case list with filters |
 | `POST` | `/api/investigations` | Create case (supervisor/admin) |
 | `PATCH` | `/api/investigations/:id` | Update status/priority/assignment (supervisor/admin) |
-| `POST` | `/api/investigations/:id/notes` | Add note (any authenticated role) |
+| `POST` | `/api/investigations/:id/notes` | Add note (authorized case staff) |
 | `GET` | `/api/reports/summary` | Cross-module reporting KPIs |
 | `GET` | `/api/reports/meters.csv` | Meter CSV download |
 | `GET` | `/api/reports/anomalies.csv` | Anomaly CSV download (503 while artifact is absent) |
@@ -372,7 +365,7 @@ Pages; the Pages site in this repository remains the MkDocs documentation.
 ## Customer billing
 
 The Controller can create a **Customer** account in User Management. Customers
-and staff use the [same sign-in page](https://meter-iq.vercel.app/#login-email).
+and staff use the [same sign-in page](https://meter-iq.vercel.app/sign-in).
 MeterIQ opens the staff dashboard or **My electricity bills** according to the
 verified account role. Customers can also choose **Bill history**, **Monthly
 usage** or **Payment receipts** on the homepage before signing in.
